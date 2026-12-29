@@ -13,15 +13,28 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
-          persist-credentials: false
-      - name: Verify checked out revision
+      - name: Checkout verified public revision
         env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
+          git check-ref-format "$HEAD_REF"
+          if [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            format=sha256
+          elif [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            format=sha1
+          else
+            echo "Invalid revision format" >&2
+            exit 1
+          fi
+          git init --object-format="$format" .
+          git -c protocol.version=2 fetch --no-tags --depth=1 "https://github.com/$HEAD_REPO.git" "$HEAD_REF"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
