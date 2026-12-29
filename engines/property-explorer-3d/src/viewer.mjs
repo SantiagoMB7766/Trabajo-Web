@@ -52,7 +52,9 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
     function render(){if(!dead&&!document.hidden)renderer.render(scene,camera);}
     function fit(){
       const selected=current?.interior?mapping.units.get(current.selected):null;
-      const b=selected?new T.Box3().setFromObject(selected):bounds;
+      const floor=current?.floor!=='all'&&current?.floor?mapping.floors.get(current.floor):null;
+      const b=selected?new T.Box3().setFromObject(selected):floor?new T.Box3().setFromObject(floor):bounds.clone();
+      if(!selected&&!floor&&current?.exploded)b.max.y+=(Math.max(...catalog.floors.map(f=>f.level))-Math.min(...catalog.floors.map(f=>f.level)))*radius*.10;
       const c=b.getCenter(new T.Vector3()),r=b.getSize(new T.Vector3()).length()/2;
       controls.minDistance=r*.7;controls.maxDistance=r*6;
       controls.target.copy(c);
@@ -106,7 +108,8 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       }
       const starts=new Map([...mapping.floors].map(([id,node])=>[id,node.position.y])),targets=new Map();
       for(const f of catalog.floors)targets.set(f.id,floorBases.get(f.id)+(state.exploded&&state.floor==='all'?(f.level-lowest)*radius*.10:0));
-      const modeChanged=!previous||previous.interior!==state.interior||(state.interior&&previous.selected!==state.selected);
+      const modeChanged=!previous||previous.interior!==state.interior||previous.floor!==state.floor||(state.interior&&previous.selected!==state.selected);
+      if(previous&&previous.exploded!==state.exploded&&!modeChanged)fit();
       const changed=[...targets].some(([id,target])=>Math.abs(starts.get(id)-target)>1e-5);
       if(!changed||reduced.matches||modeChanged){for(const [id,n] of mapping.floors)n.position.y=targets.get(id);renderer.shadowMap.needsUpdate=true;if(modeChanged)fit();else render();return;}
       const begin=performance.now();

@@ -81,3 +81,4 @@ $('activate').addEventListener('click',async()=>{
 window.addEventListener('pagehide',()=>{fallback('Vista 3D desactivada.');});
 window.addEventListener('popstate',()=>{state=readURL(catalog,location.search,state);render();viewer?.update(state);});
 render();
+$('static-catalog').hidden=true;$('filters').hidden=false;$('activate').disabled=false;

@@ -27,5 +27,9 @@ test('URL navigation and budget',async({page})=>{
   await page.goto('/');await page.locator('.unit:visible').first().click();await expect(page).toHaveURL(/unit=u1/);await page.getByLabel('Precio máximo').selectOption('245000');await expect(page.locator('.unit:visible')).toHaveCount(2);await page.goBack();await expect(page.locator('#budget')).toHaveValue('all');
 });
 test('catalog remains readable without JavaScript',async({browser})=>{
-  const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto('http://127.0.0.1:8000/');await expect(page.locator('noscript li')).toHaveCount(16);await context.close();
+  const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto('http://127.0.0.1:8000/');await expect(page.locator('#static-catalog li')).toHaveCount(16);await context.close();
+});
+
+test('catalog remains visible if application fails to load',async({page})=>{
+  await page.route('**/app.mjs',r=>r.abort());await page.goto('/');await expect(page.locator('#static-catalog li')).toHaveCount(16);await expect(page.getByRole('button',{name:'Activar 3D'})).toBeDisabled();
 });
