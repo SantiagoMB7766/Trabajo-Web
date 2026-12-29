@@ -9,7 +9,8 @@
 - [x] Implementar exportación GLB reproducible de la demo, prueba de round-trip y corte conceptual.
 - [x] Implementar filtros de presupuesto y superficie, enlaces directos y navegación por historial.
 - [ ] Validar CI, WebGL y experiencia visual en navegadores/dispositivos reales.
-- [ ] Consolidar lockfile reproducible y presupuestos de transferencia/GPU.
+- [x] Consolidar lockfile generado por npm y exigir npm ci.
+- [ ] Medir presupuesto de transferencia, memoria GPU y FPS en dispositivos físicos.
 - [ ] Probar modelos arquitectónicos autorizados y calibración de cámara.
 - [ ] Mejorar materiales, entorno, interiores y planos a partir de activos propios/licenciados.
 - [ ] Recorridos 360 con panorámicas y navegación por estancias.

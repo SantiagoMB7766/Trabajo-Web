@@ -38,18 +38,25 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Install pinned dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --ignore-scripts --no-audit --no-fund
-          else
-            npm install --ignore-scripts --no-audit --no-fund
-            echo "LOCKFILE_BEGIN"
-            cat package-lock.json
-            echo "LOCKFILE_END"
-          fi
+      - name: Check public workspace boundary
+        run: node scripts/check-public.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Package verified static demo
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: property-explorer-demo
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Package visual previews
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: property-explorer-previews
+          path: test-results/preview/
+          if-no-files-found: error
+          retention-days: 14

@@ -33,3 +33,47 @@ test('catalog remains readable without JavaScript',async({browser})=>{
 test('catalog remains visible if application fails to load',async({page})=>{
   await page.route('**/app.mjs',r=>r.abort());await page.goto('/');await expect(page.locator('#static-catalog li')).toHaveCount(16);await expect(page.getByRole('button',{name:'Activar 3D'})).toBeDisabled();
 });
+
+test('raycast selects the visible unit from the GLB',async({page})=>{
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto('/');await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const target=await page.evaluate(async()=>{
+    const T=await import('/vendor/three/build/three.module.js');
+    const {GLTFLoader}=await import('/vendor/three/examples/jsm/loaders/GLTFLoader.js');
+    const response=await fetch('/models/patio-norte.glb');
+    const {scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+    scene.updateMatrixWorld(true);
+    const rect=document.querySelector('canvas').getBoundingClientRect(),box=new T.Box3().setFromObject(scene);
+    const center=box.getCenter(new T.Vector3()),radius=box.getSize(new T.Vector3()).length()/2;
+    const camera=new T.PerspectiveCamera(42,rect.width/rect.height,Math.max(.01,radius/300),radius*20);
+    const vf=T.MathUtils.degToRad(camera.fov),hf=2*Math.atan(Math.tan(vf/2)*Math.max(.35,camera.aspect));
+    camera.position.copy(center).addScaledVector(new T.Vector3(1,.74,1).normalize(),radius/Math.sin(Math.min(hf,vf)/2)*1.12);
+    camera.lookAt(center);camera.updateMatrixWorld(true);
+    const ray=new T.Raycaster(),meshes=[],units=[];
+    scene.traverse(n=>{if(n.isMesh)meshes.push(n);if(/^unit_\d+$/.test(n.name))units.push(n);});
+    const pick=(x,y)=>{ray.setFromCamera(new T.Vector2(x,y),camera);const hit=ray.intersectObjects(meshes,false)[0];let node=hit?.object;while(node){if(/^unit_\d+$/.test(node.name))return 'u'+node.name.slice(5);node=node.parent;}return null;};
+    const candidates=units.map(n=>new T.Box3().setFromObject(n).getCenter(new T.Vector3()).project(camera));
+    for(let x=-.6;x<=.6;x+=.12)for(let y=-.6;y<=.6;y+=.12)candidates.push(new T.Vector3(x,y,0));
+    for(const p of candidates){
+      if(Math.abs(p.x)>.95||Math.abs(p.y)>.95)continue;
+      const id=pick(p.x,p.y);if(!id||pick(p.x+.012,p.y)!==id||pick(p.x-.012,p.y)!==id)continue;
+      const x=rect.left+(p.x+1)*rect.width/2,y=rect.top+(1-p.y)*rect.height/2;
+      if(x>0&&y>0&&x<innerWidth&&y<innerHeight)return {id,x,y};
+    }
+    return null;
+  });
+  expect(target).not.toBeNull();await page.mouse.click(target.x,target.y);
+  await expect(page.locator('[data-unit="'+target.id+'"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page).toHaveURL(new RegExp('unit='+target.id+'(?:&|$)'));
+});
+test('capture desktop and mobile architectural previews',async({page})=>{
+  await page.setViewportSize({width:1440,height:960});await page.goto('/?unit=u1');
+  await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await page.screenshot({path:'test-results/preview/desktop.png',fullPage:true,animations:'disabled'});
+  await page.getByRole('button',{name:'Distribución 3D'}).click();
+  await page.screenshot({path:'test-results/preview/cutaway.png',fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});await page.goto('/?unit=u1');
+  await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await page.screenshot({path:'test-results/preview/mobile.png',fullPage:true,animations:'disabled'});
+});
