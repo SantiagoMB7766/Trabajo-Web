@@ -112,3 +112,46 @@ for(const width of [320,390,768,1440])test('apartment layout fits '+width,async(
   await expect(page.locator('#plan-stage')).toBeVisible();await expect(page.locator('[data-room="bed3"]')).toHaveAttribute('aria-pressed','true');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
+
+test('raycast inside the isolated apartment selects a room, not another apartment',async({page})=>{
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto('/?unit=u1');await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const target=await page.evaluate(async()=>{
+    const T=await import('/vendor/three/build/three.module.js');
+    const {GLTFLoader}=await import('/vendor/three/examples/jsm/loaders/GLTFLoader.js');
+    const {frameOrthographic}=await import('/camera-fit.mjs');
+    const response=await fetch('/models/patio-norte.glb'),{scene}=await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+    scene.updateMatrixWorld(true);
+    const unit=scene.getObjectByName('unit_1'),rect=document.querySelector('canvas').getBoundingClientRect();
+    const camera=new T.OrthographicCamera(),bounds=new T.Box3().setFromObject(unit),direction=new T.Vector3(1,1.7,1).applyQuaternion(unit.getWorldQuaternion(new T.Quaternion()));
+    frameOrthographic(camera,bounds,rect.width/rect.height,direction);camera.updateMatrixWorld(true);
+    const ray=new T.Raycaster(),meshes=[],roomNodes=[];
+    unit.traverse(n=>{
+      if(n.userData.role==='room')roomNodes.push(n);
+      if(!n.isMesh)return;
+      for(let p=n;p&&p!==unit;p=p.parent)if(p.userData.role==='shell')return;
+      meshes.push(n);
+    });
+    function pick(x,y){
+      ray.setFromCamera(new T.Vector2(x,y),camera);
+      const hit=ray.intersectObjects(meshes,false)[0];let node=hit?.object;
+      while(node){if(node.userData.role==='room')return node.userData.roomId;node=node.parent;}
+      return null;
+    }
+    const candidates=roomNodes.map(n=>new T.Box3().setFromObject(n).getCenter(new T.Vector3()).project(camera));
+    for(let x=-.7;x<=.7;x+=.10)for(let y=-.7;y<=.7;y+=.10)candidates.push(new T.Vector3(x,y,0));
+    for(const p of candidates){
+      if(Math.abs(p.x)>.95||Math.abs(p.y)>.95)continue;
+      const id=pick(p.x,p.y);if(!id||pick(p.x+.01,p.y)!==id||pick(p.x-.01,p.y)!==id)continue;
+      const x=rect.left+(p.x+1)*rect.width/2,y=rect.top+(1-p.y)*rect.height/2;
+      if(x>0&&y>0&&x<innerWidth&&y<innerHeight)return {id,x,y};
+    }
+    return null;
+  });
+  expect(target).not.toBeNull();await page.mouse.click(target.x,target.y);
+  await expect(page.locator('[data-room="'+target.id+'"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#visual-title')).toHaveText('Vivienda B-01');await expect(page).toHaveURL(new RegExp('room='+target.id+'(?:&|$)'));
+  await page.getByRole('button',{name:'Acercar'}).click();await page.getByRole('button',{name:'Restablecer'}).click();
+  await page.getByRole('button',{name:'Ver todas'}).click();await expect(page.locator('#room-info')).toContainText('Selecciona una estancia');
+});

@@ -8,7 +8,7 @@ Laboratorio de ingeniería web de Hermanos Martín Bardera. Aquí desarrollamos 
 | --- | --- | --- |
 | Property Explorer | Primera vertical experimental | [engines/property-explorer-3d](engines/property-explorer-3d/) |
 
-El explorador permite recorrer un edificio, localizar unidades, filtrar el catálogo, consultar datos y comparar viviendas. La demostración es ficticia; no representa una promoción comercial.
+El explorador permite localizar una vivienda en el edificio y abrir un estudio individual: maqueta ortográfica, plano 2D amueblado, selección de habitaciones, filtros y comparación. La demostración es ficticia; no representa una promoción comercial.
 
 ## Inicio rápido
 

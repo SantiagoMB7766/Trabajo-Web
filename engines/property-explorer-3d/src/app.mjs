@@ -86,7 +86,12 @@ function render(){
   for(const u of catalog.units){const b=buttons.get(u.id);b.hidden=!matches(u,state);b.setAttribute('aria-pressed',String(state.selected===u.id));}
   empty.hidden=shown.length>0;$('count').textContent=shown.length+' de '+catalog.units.length;
   const u=catalog.units.find(u=>u.id===state.selected),inside=!!u&&state.interior,planActive=inside&&(!viewer||state.view==='plan');
-  $('workspace').classList.toggle('is-unit',inside);
+  const workspace=$('workspace'),details=$('details'),catalogPanel=$('catalog');
+  workspace.classList.toggle('is-unit',inside);
+  // Keep the DOM navigation order aligned with the visual layout.
+  const active=document.activeElement;
+  if(inside&&details.nextElementSibling!==catalogPanel){workspace.insertBefore(details,catalogPanel);if(active&&details.contains(active))active.focus({preventScroll:true});}
+  else if(!inside&&catalogPanel.nextElementSibling!==details){workspace.append(details);if(active&&details.contains(active))active.focus({preventScroll:true});}
   $('visual-kicker').textContent=inside?catalog.floors.find(f=>f.id===u.floorId).label+' · Distribución':state.floor==='all'?'Maqueta arquitectónica':catalog.floors.find(f=>f.id===state.floor).label;
   $('visual-title').textContent=inside?'Vivienda '+u.ref:'El edificio';
   $('view-switch').hidden=!inside;

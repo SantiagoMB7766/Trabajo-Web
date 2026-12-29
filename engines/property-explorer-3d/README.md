@@ -18,7 +18,7 @@ La demo no almacena datos personales ni realiza transacciones. El estado comerci
 
 ## Apartamento y estancias
 
-Seleccionar una vivienda en el catálogo o en el edificio abre directamente su distribución. La vista 3D aísla la unidad y conserva los colores de los materiales; el plano 2D y la lista de estancias permanecen utilizables sin GPU. El visitante puede alternar entre vistas, seleccionar una habitación, volver a la unidad completa o avanzar a la siguiente vivienda filtrada. La URL conserva vivienda, estancia y modo.
+Seleccionar una vivienda en el catálogo o en el edificio abre directamente su distribución. La vista 3D aísla la unidad con cámara ortográfica, encuadre por proyección de sus límites y conserva los colores de los materiales; el plano 2D y la lista de estancias permanecen utilizables sin GPU. El visitante puede alternar entre vistas, seleccionar una habitación, volver a la unidad completa o avanzar a la siguiente vivienda filtrada. La URL conserva vivienda, estancia y modo.
 
 `layout.mjs` define las dos distribuciones sintéticas, puertas, superficies nominales y huellas de mobiliario; `floorplan.mjs` dibuja el plano interactivo; `furniture.mjs` construye los muebles en la exportación GLB. Los grupos de estancia exportan extras `role: "room"` y `roomId`; el motor usa estos IDs para centrar la cámara y seleccionar geometría. No se presupone que una vivienda real disponga de estancias o mobiliario de demo. El plano y las superficies de este proyecto son conceptuales, no mediciones útiles ni documentación técnica contractual.
 

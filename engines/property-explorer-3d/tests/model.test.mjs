@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { exportDemo } from '../../../scripts/demo-model.mjs';
 import { catalog } from '../src/catalog.mjs';
 import { layoutFor } from '../src/layout.mjs';
+import { frameOrthographic } from '../src/camera-fit.mjs';
 import { inspectGLB,mapNodes,MAX_GLB } from '../src/glb.mjs';
 test('layout dimensions, room count and nominal area match catalogue',()=>{
   for(const u of catalog.units){const layout=layoutFor(u.rooms);assert.equal(layout.spaces.filter(r=>r.kind==='bed').length,u.rooms);assert.equal(layout.area,u.area);assert.ok(layout.walls.every(w=>w.x1>=0&&w.x2<=layout.w&&w.z1>=0&&w.z2<=layout.d));}
@@ -44,6 +45,17 @@ test('every apartment has kitchen, terrace and non-overlapping rooms',()=>{
     }
     for(const r of l.spaces)for(const f of r.furniture){
       assert.ok(f.w>0&&f.d>0&&f.x>=r.x-1e-8&&f.z>=r.z-1e-8&&f.x+f.w<=r.x+r.w+1e-8&&f.z+f.d<=r.z+r.d+1e-8,r.id+'/'+f.kind);
+    }
+  }
+});
+
+test('orthographic camera frames every box corner at mobile and desktop aspect ratios',()=>{
+  const b=new T.Box3(new T.Vector3(-4,.2,-3),new T.Vector3(6,3,5)),camera=new T.OrthographicCamera();
+  for(const aspect of [.4,.75,1,1.8,2.4]){
+    frameOrthographic(camera,b,aspect,new T.Vector3(1,1.7,1));
+    for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
+      const p=new T.Vector3(x,y,z).project(camera);
+      assert.ok(Math.abs(p.x)<=1/1.14+1e-6&&Math.abs(p.y)<=1/1.14+1e-6&&p.z>=-1&&p.z<=1);
     }
   }
 });

@@ -3,12 +3,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fetchGLB,mapNodes } from './glb.mjs';
 import { matches } from './state.mjs';
+import { frameOrthographic } from './camera-fit.mjs';
 
 const statuses={available:0x709a7b,reserved:0xc2a06c,sold:0x8e8d88,unknown:0x8e8d88};
 const accent=new T.Color(0xd0a058);
 export async function mountViewer(host,catalog,onSelect,onFailure,signal){
   let renderer,controls,root,observer,frame=0,dead=false;
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,500);
+  const scene=new T.Scene(),perspective=new T.PerspectiveCamera(42,1,.1,500),orthographic=new T.OrthographicCamera(-1,1,1,-1,.01,500);
+  let camera=perspective,viewportAspect=1;
   const disposers=[],materials=new Set(),geometries=new Set(),textures=new Set();
   function track(r){r.traverse(n=>{if(n.geometry)geometries.add(n.geometry);for(const m of (Array.isArray(n.material)?n.material:n.material?[n.material]:[])){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});}
   function release(){for(const x of materials)x.dispose();for(const x of geometries)x.dispose();for(const x of textures){x.dispose();if(typeof x.source?.data?.close==='function')x.source.data.close();}materials.clear();geometries.clear();textures.clear();}
@@ -63,17 +65,37 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       const b=focused?new T.Box3().setFromObject(focused):selected?new T.Box3().setFromObject(selected):floor?new T.Box3().setFromObject(floor):bounds.clone();
       if(!selected&&!floor&&current?.exploded)b.max.y+=(Math.max(...catalog.floors.map(f=>f.level))-Math.min(...catalog.floors.map(f=>f.level)))*radius*.10;
       const c=b.getCenter(new T.Vector3()),r=b.getSize(new T.Vector3()).length()/2;
-      controls.minDistance=r*.7;controls.maxDistance=r*6;
-      controls.target.copy(c);
-      const aspect=Math.max(.35,camera.aspect),vFov=T.MathUtils.degToRad(camera.fov),hFov=2*Math.atan(Math.tan(vFov/2)*aspect);
-      const distance=r/Math.sin(Math.min(hFov,vFov)/2)*1.12;
-      controls.maxDistance=Math.max(controls.maxDistance,distance*1.4);
+      if(!Number.isFinite(r)||r<=0)return;
+      camera=selected?orthographic:perspective;
+      controls.object=camera;controls.target.copy(c);
+      controls.minDistance=r*.7;controls.maxDistance=r*6;controls.minZoom=.65;controls.maxZoom=4.5;
       const direction=new T.Vector3(1,selected?1.7:.74,1).normalize();
-      if(selected)direction.applyQuaternion(selected.getWorldQuaternion(new T.Quaternion()));
-      camera.position.copy(c).addScaledVector(direction,distance);controls.update();render();
+      if(selected){
+        direction.applyQuaternion(selected.getWorldQuaternion(new T.Quaternion()));
+        const framed=frameOrthographic(orthographic,b,viewportAspect,direction);
+        controls.maxDistance=Math.max(controls.maxDistance,framed.distance*1.4);
+      }else{
+        const aspect=Math.max(.35,perspective.aspect),vFov=T.MathUtils.degToRad(perspective.fov),hFov=2*Math.atan(Math.tan(vFov/2)*aspect);
+        const distance=r/Math.sin(Math.min(hFov,vFov)/2)*1.12;
+        controls.maxDistance=Math.max(controls.maxDistance,distance*1.4);
+        perspective.position.copy(c).addScaledVector(direction,distance);
+      }
+      // A closer shadow frustum gives the individual apartment more useful detail.
+      const lightBounds=selected?new T.Box3().setFromObject(selected):bounds;
+      const lightCenter=lightBounds.getCenter(new T.Vector3()),lightRadius=lightBounds.getSize(new T.Vector3()).length()/2;
+      sun.position.copy(lightCenter).add(new T.Vector3(-lightRadius,lightRadius*1.8,lightRadius));sun.target.position.copy(lightCenter);
+      Object.assign(sun.shadow.camera,{left:-lightRadius,right:lightRadius,top:lightRadius,bottom:-lightRadius,near:.1,far:lightRadius*5});
+      sun.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
+      controls.update();render();
     }
     let sized=false;
-    const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.15;camera.aspect=aspect;camera.updateProjectionMatrix();if(!sized||(changed&&current?.interior)){sized=true;fit();}else render();};
+    const resize=()=>{
+      const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
+      renderer.setSize(w,h,false);
+      const aspect=w/h,changed=Math.abs(viewportAspect-aspect)>.02;viewportAspect=aspect;
+      perspective.aspect=aspect;perspective.updateProjectionMatrix();
+      if(!sized||(changed&&current?.interior)){sized=true;fit();}else render();
+    };
     observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener('change',render);
     document.addEventListener('visibilitychange',render);disposers.push(()=>document.removeEventListener('visibilitychange',render));
     const start=e=>{if(e.isPrimary&&e.button===0)down={x:e.clientX,y:e.clientY,id:e.pointerId};else down=null;};
@@ -124,6 +146,6 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       const tick=now=>{if(dead)return;const t=Math.min(1,(now-begin)/320),eased=1-(1-t)**3;for(const [id,n] of mapping.floors)n.position.y=T.MathUtils.lerp(starts.get(id),targets.get(id),eased);renderer.shadowMap.needsUpdate=true;render();if(t<1)frame=requestAnimationFrame(tick);};tick(begin);
     }
     resize();if(!sized)fit();
-    return {update,reset:fit,rotate(angle){const v=camera.position.clone().sub(controls.target).applyAxisAngle(new T.Vector3(0,1,0),angle);camera.position.copy(controls.target).add(v);controls.update();render();},zoom(factor){const v=camera.position.clone().sub(controls.target);v.setLength(T.MathUtils.clamp(v.length()*factor,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(v);controls.update();render();},destroy};
+    return {update,reset:fit,rotate(angle){const v=camera.position.clone().sub(controls.target).applyAxisAngle(new T.Vector3(0,1,0),angle);camera.position.copy(controls.target).add(v);controls.update();render();},zoom(factor){if(camera.isOrthographicCamera){camera.zoom=T.MathUtils.clamp(camera.zoom/factor,controls.minZoom,controls.maxZoom);camera.updateProjectionMatrix();}else{const v=camera.position.clone().sub(controls.target);v.setLength(T.MathUtils.clamp(v.length()*factor,controls.minDistance,controls.maxDistance));camera.position.copy(controls.target).add(v);}controls.update();render();},destroy};
   }catch(e){destroy();throw e;}
 }
