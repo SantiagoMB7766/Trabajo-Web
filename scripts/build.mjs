@@ -12,6 +12,7 @@ await cp(src, out, { recursive: true });
 const modules=['build/three.module.js','build/three.core.js','examples/jsm/controls/OrbitControls.js','examples/jsm/loaders/GLTFLoader.js','examples/jsm/utils/BufferGeometryUtils.js','LICENSE'];
 for(const file of modules){const target=resolve(out,'vendor/three',file);await mkdir(dirname(target),{recursive:true});await cp(resolve(pkg,file),target);}
 await rm(resolve(out,'geometry.mjs'));
+await rm(resolve(out,'furniture.mjs'));
 await mkdir(resolve(out,'models'),{recursive:true});
 const model=await exportDemo();await writeFile(resolve(out,catalog.modelUrl),new Uint8Array(model));
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

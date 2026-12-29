@@ -8,7 +8,9 @@
 - [x] Preparar build estático y suite de pruebas.
 - [x] Implementar exportación GLB reproducible de la demo, prueba de round-trip y corte conceptual.
 - [x] Implementar filtros de presupuesto y superficie, enlaces directos y navegación por historial.
-- [ ] Validar CI, WebGL y experiencia visual en navegadores/dispositivos reales.
+- [x] Validar primera vertical con CI y Chromium.
+- [x] Diseñar flujo centrado en vivienda, plano 2D interactivo, mobiliario compartido y selección de estancias.
+- [ ] Revisar calidad visual de la nueva vertical en dispositivos físicos.
 - [x] Consolidar lockfile generado por npm y exigir npm ci.
 - [ ] Medir presupuesto de transferencia, memoria GPU y FPS en dispositivos físicos.
 - [ ] Probar modelos arquitectónicos autorizados y calibración de cámara.
