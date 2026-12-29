@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,validateCatalog} from '../src/catalog.mjs';
-import {initialState,matches,transition} from '../src/state.mjs';
+import {initialState,matches,transition,readURL,writeURL} from '../src/state.mjs';
 import {inspectGLB} from '../src/glb.mjs';
 const clone=()=>structuredClone(catalog);
 test('valid synthetic fixture',()=>{assert.equal(validateCatalog(catalog).units.length,16);});
@@ -19,3 +19,8 @@ const minimal={asset:{version:'2.0'},nodes:[],meshes:[],buffers:[{byteLength:4}]
 test('GLB container profile',()=>{assert.equal(inspectGLB(glb(minimal)).asset.version,'2.0');});
 test('GLB rejects external resource',()=>{assert.throws(()=>inspectGLB(glb({...minimal,images:[{uri:'https://example.com/image.png'}]})));});
 test('GLB rejects extensions and corrupt headers',()=>{assert.throws(()=>inspectGLB(glb({...minimal,extensionsRequired:['KHR_draco_mesh_compression']})));assert.throws(()=>inspectGLB(new ArrayBuffer(24)));});
+
+test('budget and area filters',()=>{let s=transition(catalog,initialState,{type:'filter',key:'budget',value:String(catalog.units[0].price)});assert.ok(catalog.units.filter(u=>matches(u,s)).every(u=>u.price<=catalog.units[0].price));s=transition(catalog,s,{type:'filter',key:'area',value:'74'});assert.equal(catalog.units.filter(u=>matches(u,s)).length,0);});
+test('URL filters and selection round trip',()=>{const s=readURL(catalog,'?floor=f1&unit=u5');assert.equal(s.selected,'u5');assert.equal(writeURL(catalog,s,'https://example.test/').search,'?floor=f1&unit=u5');assert.equal(readURL(catalog,'?floor=f1&unit=u1').selected,null);});
+test('interior requires selected unit and resets on selection',()=>{assert.equal(transition(catalog,initialState,{type:'interior'}),initialState);let s=transition(catalog,initialState,{type:'select',id:'u1'});s=transition(catalog,s,{type:'interior'});assert.equal(s.interior,true);s=transition(catalog,s,{type:'select',id:'u2'});assert.equal(s.interior,false);});
+test('GLB rejects cyclic node hierarchy and invalid buffer range',()=>{assert.throws(()=>inspectGLB(glb({...minimal,nodes:[{children:[0]}]})));assert.throws(()=>inspectGLB(glb({...minimal,bufferViews:[{buffer:0,byteOffset:4,byteLength:4}]})));});

@@ -3,13 +3,13 @@ export function inspectGLB(buffer){
   if(!(buffer instanceof ArrayBuffer)||buffer.byteLength<20||buffer.byteLength>MAX_GLB) throw Error('Tamaño GLB no admitido');
   const v=new DataView(buffer);
   if(v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2||v.getUint32(8,true)!==buffer.byteLength)throw Error('Cabecera GLB inválida');
-  let offset=12,json=null,bin=false;
+  let offset=12,json=null,bin=false,binLength=0;
   while(offset<buffer.byteLength){
     if(offset+8>buffer.byteLength)throw Error('Chunk incompleto');
     const size=v.getUint32(offset,true),type=v.getUint32(offset+4,true);offset+=8;
     if(size%4||offset+size>buffer.byteLength)throw Error('Longitud de chunk inválida');
     if(type===0x4e4f534a&&json===null&&offset===20){if(size>2*1024*1024)throw Error('JSON demasiado grande');json=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,offset,size)));}
-    else if(type===0x004e4942&&json&&!bin){bin=true;}else throw Error('Chunk no admitido');
+    else if(type===0x004e4942&&json&&!bin){bin=true;binLength=size;}else throw Error('Chunk no admitido');
     offset+=size;
   }
   if(json?.asset?.version!=='2.0'||!bin||json.extensionsRequired?.length||json.animations?.length||json.skins?.length) throw Error('Perfil GLB no admitido');
@@ -18,6 +18,28 @@ export function inspectGLB(buffer){
   const todo=[json];let count=0;
   while(todo.length){const value=todo.pop();if(value&&typeof value==='object'){if(++count>100000||Object.hasOwn(value,'uri'))throw Error('GLB externo o demasiado complejo');for(const child of Object.values(value))if(child&&typeof child==='object')todo.push(child);}}
   if(!Array.isArray(json.nodes)||json.nodes.length>10000||!Array.isArray(json.meshes)||json.meshes.length>5000||!Array.isArray(json.buffers)||json.buffers.length!==1)throw Error('Geometría fuera del perfil');
+  const declared=json.buffers[0].byteLength;
+  if(!Number.isSafeInteger(declared)||declared<0||declared>binLength||binLength-declared>3)throw Error('Buffer GLB inválido');
+  if((json.bufferViews||[]).length>20000||(json.accessors||[]).length>20000)throw Error('Demasiados atributos');
+  for(const view of json.bufferViews||[]){
+    const start=view.byteOffset??0;
+    if(view.buffer!==0||!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(view.byteLength)||view.byteLength<0||start+view.byteLength>declared)throw Error('Vista de buffer inválida');
+  }
+  let elements=0;
+  for(const accessor of json.accessors||[]){
+    if(!Number.isSafeInteger(accessor.count)||accessor.count<1||accessor.count>2e6||(elements+=accessor.count)>12e6)throw Error('Presupuesto de atributos excedido');
+  }
+  // Reject invalid child references, cycles and deep hierarchies before loading.
+  const visiting=new Set(),done=new Set();
+  function visit(index,depth){
+    if(!Number.isInteger(index)||index<0||index>=json.nodes.length||depth>128||visiting.has(index))throw Error('Jerarquía GLB inválida');
+    if(done.has(index))return;visiting.add(index);
+    const children=json.nodes[index].children??[];
+    if(!Array.isArray(children))throw Error('Jerarquía GLB inválida');
+    for(const child of children)visit(child,depth+1);
+    visiting.delete(index);done.add(index);
+  }
+  json.nodes.forEach((_,i)=>visit(i,0));
   return json;
 }
 export async function fetchGLB(url,signal){

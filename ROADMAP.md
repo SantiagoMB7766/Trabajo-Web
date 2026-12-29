@@ -6,6 +6,8 @@
 - [x] Implementar vertical sintética: edificio, catálogo, selección, filtros y comparación.
 - [x] Implementar carga GLB autocontenida y mapeo por grupos; pendiente de validación con activos reales.
 - [x] Preparar build estático y suite de pruebas.
+- [x] Implementar exportación GLB reproducible de la demo, prueba de round-trip y corte conceptual.
+- [x] Implementar filtros de presupuesto y superficie, enlaces directos y navegación por historial.
 - [ ] Validar CI, WebGL y experiencia visual en navegadores/dispositivos reales.
 - [ ] Consolidar lockfile reproducible y presupuestos de transferencia/GPU.
 - [ ] Probar modelos arquitectónicos autorizados y calibración de cámara.
