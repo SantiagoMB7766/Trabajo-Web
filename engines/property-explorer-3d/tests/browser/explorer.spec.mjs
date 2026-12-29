@@ -19,9 +19,11 @@ test('GLB loading, cutaway and status controls',async({page})=>{
   await page.goto('/?unit=u1');await expect(page.locator('#detail-title')).toContainText('B-01');
   const model=page.waitForResponse(r=>r.url().endsWith('/models/patio-norte.glb')&&r.status()===200);
   await page.getByRole('button',{name:'Activar 3D'}).click();await model;await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await expect(page.locator('#workspace')).toHaveClass(/is-unit/);
+  await page.getByRole('button',{name:'Volver al edificio',exact:true}).click();
   await page.getByRole('button',{name:'Estados',exact:true}).click();await expect(page.locator('#legend')).toBeVisible();
-  await page.getByRole('button',{name:'Distribución 3D'}).click();await expect(page.getByRole('button',{name:'Volver al edificio'})).toHaveAttribute('aria-pressed','true');
-  await page.getByRole('button',{name:'Volver al edificio'}).click();await expect(page.getByRole('button',{name:'Distribución 3D'})).toBeVisible();expect(external).toEqual([]);
+  await page.getByRole('button',{name:'Distribución 3D',exact:true}).click();await expect(page.getByRole('button',{name:'Volver al edificio',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#legend')).toBeHidden();expect(external).toEqual([]);
 });
 test('URL navigation and budget',async({page})=>{
   await page.goto('/');await page.locator('.unit:visible').first().click();await expect(page).toHaveURL(/unit=u1/);await page.getByLabel('Precio máximo').selectOption('245000');await expect(page.locator('.unit:visible')).toHaveCount(2);await page.goBack();await expect(page.locator('#budget')).toHaveValue('all');
@@ -71,9 +73,42 @@ test('capture desktop and mobile architectural previews',async({page})=>{
   await page.setViewportSize({width:1440,height:960});await page.goto('/?unit=u1');
   await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
   await page.screenshot({path:'test-results/preview/desktop.png',fullPage:true,animations:'disabled'});
-  await page.getByRole('button',{name:'Distribución 3D'}).click();
+  await page.locator('[data-room="living"]').click();
   await page.screenshot({path:'test-results/preview/cutaway.png',fullPage:true,animations:'disabled'});
+  await page.getByRole('button',{name:'Plano 2D',exact:true}).click();
+  await page.screenshot({path:'test-results/preview/plan.png',fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:390,height:844});await page.goto('/?unit=u1');
   await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
   await page.screenshot({path:'test-results/preview/mobile.png',fullPage:true,animations:'disabled'});
+});
+
+test('apartment first: selection, accessible plan, room navigation and reset',async({page})=>{
+  await page.goto('/');await page.locator('[data-unit="u1"]').click();
+  await expect(page.locator('#visual-title')).toHaveText('Vivienda B-01');
+  await expect(page.locator('#plan-stage')).toBeVisible();
+  await expect(page.locator('#room-list button')).toHaveCount(7);
+  const bedroom=page.locator('#plan-stage [data-plan-room="bed1"]');
+  await bedroom.focus();await bedroom.press('Enter');
+  await expect(page.locator('[data-room="bed1"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page).toHaveURL(/room=bed1/);
+  await page.locator('#room-reset').click();await expect(page.locator('[data-room="bed1"]')).toHaveAttribute('aria-pressed','false');
+  await page.getByRole('button',{name:'Vivienda siguiente'}).click();await expect(page.locator('#visual-title')).toHaveText('Vivienda B-02');
+  await expect(page.locator('#room-list button')).toHaveCount(8);await expect(page.locator('[data-room="bed3"]')).toBeVisible();await expect(page.locator('[data-room="kitchen"]')).toBeVisible();
+  await page.getByRole('button',{name:'Volver al edificio',exact:true}).click();await expect(page.locator('#workspace')).not.toHaveClass(/is-unit/);
+  await expect(page).toHaveURL(/mode=building/);
+});
+test('3D unit remains isolated while switching room and plan',async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/?unit=u2');await page.getByRole('button',{name:'Activar 3D'}).click();await expect(page.locator('#camera')).toBeVisible({timeout:20000});
+  await expect(page.locator('#visual-title')).toHaveText('Vivienda B-02');
+  await page.locator('[data-room="kitchen"]').click();await expect(page.locator('#room-info')).toContainText('Cocina abierta');
+  await page.getByRole('button',{name:'Plano 2D',exact:true}).click();await expect(page.locator('#plan-stage')).toBeVisible();await expect(page.locator('canvas')).toBeHidden();
+  await page.locator('#plan-stage [data-plan-room="bed3"]').click();await expect(page.locator('[data-room="bed3"]')).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Vivienda 3D',exact:true}).click();await expect(page.locator('canvas')).toBeVisible();await expect(page.locator('#plan-stage')).toBeHidden();
+  await page.getByRole('button',{name:'Cerrar 3D'}).click();await expect(page.locator('#plan-stage')).toBeVisible();await expect(page.locator('[data-room="bed3"]')).toHaveAttribute('aria-pressed','true');expect(errors).toEqual([]);
+});
+for(const width of [320,390,768,1440])test('apartment layout fits '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});await page.goto('/?unit=u2&view=plan&room=bed3');
+  await expect(page.locator('#plan-stage')).toBeVisible();await expect(page.locator('[data-room="bed3"]')).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });

@@ -4,3 +4,54 @@
 #static-catalog{font-size:.9rem;border-top:1px solid var(--line);padding:.75rem 0}#static-catalog ul{padding-left:1.2rem}#static-catalog li{padding:.35rem 0}
 
 .filter{min-width:0}.filter label{display:block}.filter select{max-width:100%}
+
+/* Apartment-first workspace. The same catalogue stays reachable below it. */
+.workspace>.details{grid-column:1/-1;margin-top:0}
+.workspace.is-unit{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);align-items:start}
+.workspace.is-unit>.visual{grid-column:1;grid-row:1;background:#e8e7df}
+.workspace.is-unit>.details{grid-column:2;grid-row:1;display:block;padding:1.15rem 0 0;margin:0;border-top:0}
+.workspace.is-unit>.catalog{grid-column:1/-1;grid-row:2;margin-top:.5rem}
+.workspace.is-unit>.catalog .units{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:400px;gap:0 .8rem}
+.workspace.is-unit>.catalog .filters{max-width:980px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.workspace.is-unit .viewport{height:clamp(360px,46vw,650px);background:#e8e7df}
+.view-switch{display:flex;align-items:center;justify-content:space-between;gap:.45rem;margin-bottom:.75rem;flex-wrap:wrap}
+.view-switch button{font-size:.84rem;min-height:44px}
+.view-options{display:flex;flex-wrap:wrap;gap:.25rem}
+.view-options button{border-color:#63716a}
+.plan-stage{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;align-content:center;justify-items:center;background:#f6f3eb;padding:clamp(.4rem,1.5vw,1.25rem);overflow:hidden}
+.plan-stage svg{display:block;width:100%;height:100%;min-height:0;max-width:800px}
+.plan-stage .plan-note{margin:.2rem 0 0;font-size:.72rem;color:var(--muted);text-align:center}
+.plan svg.architectural-plan{background:#f6f3eb;max-height:290px;aspect-ratio:auto}
+.plan-room{cursor:pointer;outline:none}
+.plan-room:hover .room-fill,.plan-room:focus-visible .room-fill{stroke:#315746;stroke-width:3}
+.plan-room.is-selected .room-fill{stroke:#916b39;stroke-width:2}
+.unit-navigation{display:flex;align-items:center;justify-content:space-between;gap:.4rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:.65rem 0;margin:.9rem 0}
+.unit-navigation button,.room-heading button{font-size:.8rem;border-color:var(--line)}
+#unit-position{font-size:.8rem;color:var(--muted)}
+.room-heading{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-top:1.2rem}
+.room-heading h3{margin:0;font-size:1.13rem;letter-spacing:-.03em;font-weight:500}
+#room-info{color:var(--muted);font-size:.85rem;min-height:1.5em;margin:.4rem 0 .7rem}
+.room-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;margin:0 0 1.15rem}
+.room-choice{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:center;gap:.15rem;min-height:58px;border:1px solid var(--line);padding:.55rem .65rem;background:transparent;font-size:.85rem;line-height:1.2}
+.room-choice small{font-size:.76rem;color:var(--muted)}
+.room-choice[aria-pressed=true],.room-choice:hover{background:#e2e8de;color:var(--ink);border-color:#66806e}
+.room-choice[aria-pressed=true] small,.room-choice:hover small{color:#405648}
+.is-unit .details>.plan{margin-top:1rem}
+.is-unit .detail-actions button{font-size:.82rem}
+.is-unit #detail-title{font-size:clamp(1.7rem,2.4vw,2.45rem)}
+@media(max-width:850px){
+  .workspace.is-unit{grid-template-columns:minmax(0,1fr)}
+  .workspace.is-unit>.visual{grid-column:1;grid-row:1}
+  .workspace.is-unit>.details{grid-column:1;grid-row:2;padding:0}
+  .workspace.is-unit>.catalog{grid-column:1;grid-row:3}
+  .workspace.is-unit>.catalog .filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .workspace.is-unit>.catalog .units{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace.is-unit .viewport{height:clamp(340px,100vw,540px)}
+}
+@media(max-width:480px){
+  .workspace.is-unit>.catalog .filters,.workspace.is-unit>.catalog .units{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace.is-unit>.catalog .units .unit{grid-template-columns:minmax(0,1fr);gap:.1rem}
+  .workspace.is-unit>.catalog .units .state{text-align:left}
+  .view-switch button{padding:.45rem .55rem}
+  .unit-navigation button{padding:.45rem .6rem}
+}

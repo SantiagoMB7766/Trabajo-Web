@@ -1,6 +1,6 @@
 # Property Explorer 3D
 
-Prototipo 0.1.0. Edificio conceptual original con datos ficticios. El propósito es validar el producto y no simular una promoción real.
+Prototipo de exploración individual. Edificio conceptual original con datos ficticios. El propósito es validar el producto y no simular una promoción real.
 
 ## Contrato de integración
 
@@ -15,3 +15,11 @@ La ficha y las superficies provienen del catálogo, nunca de la aproximación de
 Pruebas unitarias de contrato, selección, filtrado y lectura GLB; pruebas Chromium para listado, filtros, selección, comparación, fallback, viewport y activación WebGL. Se requiere validación visual y GPU reales antes de integrar un cliente. El modelo se genera localmente durante el build mediante GLTFExporter. Los nodos opcionales con extras.role igual a shell permiten ocultar fachadas en corte; ceiling oculta techos al abrir plantas. Una unidad sin interiores preparados no proporciona un interior válido. La importación GLB no admite Draco, Meshopt, KTX2, animación ni recursos externos en este perfil inicial.
 
 La demo no almacena datos personales ni realiza transacciones. El estado comercial es ficticio. La comparación y favoritos son locales a la sesión.
+
+## Apartamento y estancias
+
+Seleccionar una vivienda en el catálogo o en el edificio abre directamente su distribución. La vista 3D aísla la unidad y conserva los colores de los materiales; el plano 2D y la lista de estancias permanecen utilizables sin GPU. El visitante puede alternar entre vistas, seleccionar una habitación, volver a la unidad completa o avanzar a la siguiente vivienda filtrada. La URL conserva vivienda, estancia y modo.
+
+`layout.mjs` define las dos distribuciones sintéticas, puertas, superficies nominales y huellas de mobiliario; `floorplan.mjs` dibuja el plano interactivo; `furniture.mjs` construye los muebles en la exportación GLB. Los grupos de estancia exportan extras `role: "room"` y `roomId`; el motor usa estos IDs para centrar la cámara y seleccionar geometría. No se presupone que una vivienda real disponga de estancias o mobiliario de demo. El plano y las superficies de este proyecto son conceptuales, no mediciones útiles ni documentación técnica contractual.
+
+Aún no hay navegación a altura de ojos, texturas fotográficas, vistas reales ni panorámicas. Los recursos de clientes permanecen fuera del repositorio.

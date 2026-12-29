@@ -1,11 +1,12 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { layoutFor } from './layout.mjs';
+import { furnishRoom } from './furniture.mjs';
 
 const mat=(color,roughness=.8,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
 export function makeDemo(catalog){
   const root=new T.Group();
-  const M={stone:mat(0xe4ddcd),slab:mat(0xb9b5aa),dark:mat(0x424945),glass:mat(0x769ca3,.24,.22),wood:mat(0xb19570),grass:mat(0x829174),soil:mat(0x9c9b8d),white:mat(0xf8f5eb),plant:mat(0x536e4a),trunk:mat(0x6a5140),cloth:mat(0xc3b7a5),path:mat(0xcdc6b6),asphalt:mat(0x777c78)};
+  const M={stone:mat(0xe4ddcd),slab:mat(0xb9b5aa),dark:mat(0x424945),glass:mat(0x769ca3,.24,.22),wood:mat(0xb19570),grass:mat(0x829174),soil:mat(0x9c9b8d),white:mat(0xf8f5eb),plant:mat(0x536e4a),trunk:mat(0x6a5140),cloth:mat(0xc3b7a5),path:mat(0xcdc6b6),asphalt:mat(0x777c78),linen:mat(0xede8de),accent:mat(0x768c79),tile:mat(0xb9c6c2,.47),counter:mat(0xe4e0d7,.42),metal:mat(0xa6ada9,.30,.65),screen:mat(0x253436,.35),wall:mat(0xf4f0e7),plank:mat(0xa98b68)};
   const boxGeo=new T.BoxGeometry(1,1,1),crownGeo=new T.IcosahedronGeometry(1,2);
   const sourceGeometries=[boxGeo,crownGeo];
   const group=(parent,name,role)=>{const g=new T.Group();g.name=name;if(role)g.userData.role=role;parent.add(g);return g;};
@@ -46,31 +47,38 @@ export function makeDemo(catalog){
       const localSide=globalSide*frontSide;
       const shell=group(unit,'shell_'+u.id,'shell'), inside=group(unit,'inside_'+u.id,'inside'), deck=group(unit,'deck_'+u.id,'deck');
       const X=x=>x-w/2,Z=z=>z-d/2;
-      box(inside,0,.29,0,w,.22,d,M.wood);
-      // The room geometry and the plan use the same local coordinates.
-      for(const wall of layout.walls){const x=(wall.x1+wall.x2)/2,z=(wall.z1+wall.z2)/2,dx=wall.x2-wall.x1,dz=wall.z2-wall.z1;box(inside,X(x),1.25,Z(z),Math.abs(dx)||.13,1.9,Math.abs(dz)||.13,M.white);}
-      for(const r of layout.spaces){
-        const x=X(r.x+r.w/2),z=Z(r.z+r.d/2);
-        if(r.kind==='bed'){
-          box(inside,x,.58,z-.2,1.35,.44,1.95,M.cloth);box(inside,x,.85,z-.62,1.2,.11,.45,M.white);
-          box(inside,X(r.x+r.w-.28),.93,z,.45,1.1,Math.min(1.7,r.d-.2),M.wood);
-          box(inside,x-.95,.53,z-.75,.45,.43,.45,M.wood);
-        }else if(r.kind==='living'){
-          box(inside,x-1.0,.62,z+.72,2.3,.52,.85,M.cloth);box(inside,x-1.0,.96,z+1.02,2.3,.35,.22,M.cloth);
-          box(inside,x-1,.64,z-.25,1.12,.52,.65,M.wood);
-          box(inside,x+1.55,.88,z,1.35,.12,.8,M.wood);
-          for(const a of [-.57,.57])for(const b of [-.57,.57])box(inside,x+1.55+a,.57,z+b,.4,.48,.4,M.white);
-        }else if(r.kind==='bath'){
-          box(inside,x-.45,.55,z-.7,.7,.5,1.05,M.white);box(inside,x+.5,.67,z+.4,.65,.7,.5,M.white);
-        }else if(r.kind==='kitchen'){
-          box(inside,X(r.x+r.w-.35),.76,z,.6,.75,r.d-.3,M.white);box(inside,X(r.x+r.w-.35),1.18,z,.65,.09,r.d-.25,M.dark);
-        }
+      // Interior structure: shortened cutaway walls, door frames and room groups.
+      // Every room surface and furniture footprint is shared with the SVG plan.
+      box(inside,0,.24,0,w,.22,d,M.slab);
+      for(const wall of layout.walls){
+        const x=(wall.x1+wall.x2)/2,z=(wall.z1+wall.z2)/2,dx=wall.x2-wall.x1,dz=wall.z2-wall.z1;
+        box(inside,X(x),.89,Z(z),Math.abs(dx)||.13,1.08,Math.abs(dz)||.13,M.wall);
+        box(inside,X(x),.43,Z(z),Math.abs(dx)||.155,.10,Math.abs(dz)||.155,M.wood);
       }
+      for(const door of layout.doors){
+        for(const x of [door.x,door.x+door.width])box(inside,X(x),.87,Z(door.z),.075,1.03,.19,M.wood);
+        // Open door leaf. Position is identical to the plan's swing direction.
+        box(inside,X(door.x+.025),.85,Z(door.z+door.direction*.42),.055,1.02,.84,M.wood);
+      }
+      for(const r of layout.spaces){
+        const room=group(r.external?deck:inside,'room_'+u.id+'_'+r.id,'room');room.userData.roomId=r.id;
+        const material=r.kind==='bath'?M.tile:r.external?M.slab:M.wood;
+        box(room,X(r.x+r.w/2),.375,Z(r.z+r.d/2),r.w-.025,.045,r.d-.025,material);
+        // Subtle plank joints, or larger tile joints. Merged per room/material.
+        const step=r.kind==='bath'||r.external?.58:.24;
+        for(let x=r.x+step;x<r.x+r.w-.04;x+=step)box(room,X(x),.400,Z(r.z+r.d/2),.012,.008,r.d-.035,r.kind==='bath'||r.external?M.white:M.plank);
+        if(r.kind==='bath'||r.external)for(let z=r.z+step;z<r.z+r.d-.04;z+=step)box(room,X(r.x+r.w/2),.400,Z(z),r.w-.035,.008,.012,M.white);
+        furnishRoom(box,room,r,layout,M);mergeDirect(room);
+      }
+      // Low external boundary makes the isolated cutaway readable.
+      box(inside,0,.68,-d/2,w,.65,.15,M.wall);
+      box(inside,-w/2,.68,0,.15,.65,d,M.wall);
+      box(inside,w/2,.68,0,.15,.65,d,M.wall);
       // Balcony slab and paving stay visible in the cutaway.
       box(deck,0,.29,d/2+.88,w-.65,.24,1.65,M.slab);
-      box(shell,0,.94,d/2+1.7,w-.65,1.05,.08,M.glass);
-      box(shell,0,1.48,d/2+1.7,w-.65,.055,.10,M.dark);
-      for(const x of [-(w-.65)/2,0,(w-.65)/2])box(shell,x,.94,d/2+1.7,.06,1.1,.08,M.dark);
+      box(deck,0,.94,d/2+1.7,w-.65,1.05,.08,M.glass);
+      box(deck,0,1.48,d/2+1.7,w-.65,.055,.10,M.dark);
+      for(const x of [-(w-.65)/2,0,(w-.65)/2])box(deck,x,.94,d/2+1.7,.06,1.1,.08,M.dark);
       box(shell,0,1.6,-d/2,w,2.5,.20,M.stone);
       box(shell,-localSide*w/2,1.6,0,.20,2.5,d,M.stone);
       // Deep facade reveals, terraced loggias, frames and vertical brise-soleil.
@@ -92,7 +100,6 @@ export function makeDemo(catalog){
       box(shell,localSide*w/2,2.97,0,.45,.29,d,M.stone);
       // Balcony dividers and planters articulate the repeated floors.
       box(shell,(w-.8)/2,.72,d/2+.88,.18,.74,1.68,M.stone);
-      for(const x of [-w*.30,w*.24]){box(deck,x,.56,d/2+1.21,.85,.30,.42,M.dark);box(deck,x,.79,d/2+1.21,.72,.24,.36,M.plant);}
       mergeDirect(inside);mergeDirect(shell);mergeDirect(deck);
     }
     const ceiling=group(floor,'ceiling_'+f.id,'ceiling');

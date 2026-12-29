@@ -13,6 +13,14 @@ test('export, inspect, import and map the original GLB',async()=>{
   const buffer=await exportDemo();assert.ok(buffer.byteLength<MAX_GLB);const json=inspectGLB(buffer);assert.ok(json.meshes.length>16);
   const {scene}=await new GLTFLoader().parseAsync(buffer,'');const map=mapNodes(scene,catalog);assert.equal(map.floors.size,4);assert.equal(map.units.size,16);
   const original=map.units.get('u1');assert.ok(original.children.some(n=>n.userData.role==='shell'));assert.ok(original.children.some(n=>n.userData.role==='inside'));
+  for(const unit of catalog.units){
+    const rooms=new Map();map.units.get(unit.id).traverse(n=>{if(n.userData.role==='room')rooms.set(n.userData.roomId,n);});
+    assert.equal(rooms.size,layoutFor(unit.rooms).spaces.length);
+    for(const room of layoutFor(unit.rooms).spaces){
+      const node=rooms.get(room.id);assert.ok(node,unit.id+'/'+room.id);
+      const box=new T.Box3().setFromObject(node);assert.ok(box.getSize(new T.Vector3()).length()>1);
+    }
+  }
   const box=new T.Box3().setFromObject(original);assert.ok(box.getSize(new T.Vector3()).x>8);
   scene.traverse(n=>{n.geometry?.dispose();n.material?.dispose?.();});
 });
@@ -21,4 +29,21 @@ test('mapping rejects ambiguous node names and incorrect unit hierarchy',()=>{
   const c={floors:[{id:'f',node:'floor'}],units:[{id:'u',node:'unit',floorId:'f'}]};
   assert.equal(mapNodes(root,c).units.get('u'),unit);
   const duplicate=new T.Group();duplicate.name='unit';root.add(duplicate);assert.throws(()=>mapNodes(root,c));root.remove(duplicate);root.add(unit);assert.throws(()=>mapNodes(root,c));
+});
+
+test('every apartment has kitchen, terrace and non-overlapping rooms',()=>{
+  for(const count of [2,3]){
+    const l=layoutFor(count);
+    assert.ok(l.spaces.some(r=>r.kind==='kitchen'));
+    assert.ok(l.spaces.some(r=>r.external&&r.kind==='terrace'));
+    const indoor=l.spaces.filter(r=>!r.external);
+    assert.ok(Math.abs(indoor.reduce((n,r)=>n+r.w*r.d,0)-l.w*l.d)<1e-8);
+    for(let i=0;i<indoor.length;i++)for(let j=i+1;j<indoor.length;j++){
+      const a=indoor[i],b=indoor[j],overlapX=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),overlapZ=Math.min(a.z+a.d,b.z+b.d)-Math.max(a.z,b.z);
+      assert.ok(overlapX<=1e-8||overlapZ<=1e-8,a.id+'/'+b.id);
+    }
+    for(const r of l.spaces)for(const f of r.furniture){
+      assert.ok(f.w>0&&f.d>0&&f.x>=r.x-1e-8&&f.z>=r.z-1e-8&&f.x+f.w<=r.x+r.w+1e-8&&f.z+f.d<=r.z+r.d+1e-8,r.id+'/'+f.kind);
+    }
+  }
 });

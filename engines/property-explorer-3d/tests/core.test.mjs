@@ -22,5 +22,16 @@ test('GLB rejects extensions and corrupt headers',()=>{assert.throws(()=>inspect
 
 test('budget and area filters',()=>{let s=transition(catalog,initialState,{type:'filter',key:'budget',value:String(catalog.units[0].price)});assert.ok(catalog.units.filter(u=>matches(u,s)).every(u=>u.price<=catalog.units[0].price));s=transition(catalog,s,{type:'filter',key:'area',value:'74'});assert.equal(catalog.units.filter(u=>matches(u,s)).length,0);});
 test('URL filters and selection round trip',()=>{const s=readURL(catalog,'?floor=f1&unit=u5');assert.equal(s.selected,'u5');assert.equal(writeURL(catalog,s,'https://example.test/').search,'?floor=f1&unit=u5');assert.equal(readURL(catalog,'?floor=f1&unit=u1').selected,null);});
-test('interior requires selected unit and resets on selection',()=>{assert.equal(transition(catalog,initialState,{type:'interior'}),initialState);let s=transition(catalog,initialState,{type:'select',id:'u1'});s=transition(catalog,s,{type:'interior'});assert.equal(s.interior,true);s=transition(catalog,s,{type:'select',id:'u2'});assert.equal(s.interior,false);});
+test('selection opens apartment, building toggle preserves reference',()=>{assert.equal(transition(catalog,initialState,{type:'interior'}),initialState);let s=transition(catalog,initialState,{type:'select',id:'u1'});assert.equal(s.interior,true);s=transition(catalog,s,{type:'room',id:'bed1'});assert.equal(s.room,'bed1');s=transition(catalog,s,{type:'select',id:'u2'});assert.equal(s.interior,true);assert.equal(s.room,null);s=transition(catalog,s,{type:'interior'});assert.equal(s.interior,false);assert.equal(s.selected,'u2');s=transition(catalog,s,{type:'select',id:'u2'});assert.equal(s.interior,true);});
 test('GLB rejects cyclic node hierarchy and invalid buffer range',()=>{assert.throws(()=>inspectGLB(glb({...minimal,nodes:[{children:[0]}]})));assert.throws(()=>inspectGLB(glb({...minimal,bufferViews:[{buffer:0,byteOffset:4,byteLength:4}]})));});
+
+test('room and view links survive history and reject invalid room',()=>{
+  let s=readURL(catalog,'?unit=u2&room=bed3&view=plan');assert.equal(s.room,'bed3');assert.equal(s.view,'plan');assert.equal(s.interior,true);
+  assert.equal(writeURL(catalog,s,'https://example.test/').search,'?unit=u2&room=bed3&view=plan');
+  assert.equal(readURL(catalog,'?unit=u1&room=bed3').room,null);
+  s=transition(catalog,s,{type:'filter',key:'floor',value:'f2'});assert.equal(s.room,null);assert.equal(s.interior,false);assert.equal(s.view,'axon');
+});
+test('building URL with selected apartment does not silently reopen interior',()=>{
+  const s=readURL(catalog,'?unit=u2&mode=building&room=bed3&view=plan');assert.equal(s.interior,false);assert.equal(s.room,null);assert.equal(s.view,'axon');
+  assert.equal(writeURL(catalog,s,'https://example.test/').search,'?unit=u2&mode=building');
+});

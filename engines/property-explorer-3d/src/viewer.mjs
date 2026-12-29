@@ -36,7 +36,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
     controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.enablePan=false;controls.maxPolarAngle=Math.PI*.48;
     let current=null,down=null;
     const floorBases=new Map([...mapping.floors].map(([id,node])=>[id,node.position.y]));
-    const hitMap=new Map(),unitMats=new Map(),ray=new T.Raycaster(),pointer=new T.Vector2(),allMeshes=[],originalVisibility=new Map(),shellMeshes=new Set(),ceilingNodes=new Set();
+    const hitMap=new Map(),roomMap=new Map(),roomNodes=new Map(),unitMats=new Map(),ray=new T.Raycaster(),pointer=new T.Vector2(),allMeshes=[],originalVisibility=new Map(),shellMeshes=new Set(),ceilingNodes=new Set();
     root.traverse(n=>{
       originalVisibility.set(n,n.visible);
       if(n.userData.role==='ceiling')ceilingNodes.add(n);
@@ -45,15 +45,22 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
     for(const [id,node] of mapping.units){
       const entries=[],clones=new Map();
       const clone=m=>{if(clones.has(m))return clones.get(m);const copy=m.clone();materials.add(copy);entries.push({m:copy,base:copy.color?.clone(),opacity:copy.opacity,transparent:copy.transparent,depthWrite:copy.depthWrite});clones.set(m,copy);return copy;};
-      node.traverse(n=>{if(!n.isMesh)return;hitMap.set(n,id);n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material);});
+      node.traverse(n=>{
+        if(n.userData.role==='room'&&typeof n.userData.roomId==='string')roomNodes.set(id+'/'+n.userData.roomId,n);
+        if(!n.isMesh)return;
+        hitMap.set(n,id);
+        for(let p=n;p&&p!==node;p=p.parent)if(p.userData.role==='room'&&typeof p.userData.roomId==='string'){roomMap.set(n,p.userData.roomId);break;}
+        n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material);
+      });
       unitMats.set(id,entries);
     }
     const unitById=new Map(catalog.units.map(u=>[u.id,u]));
-    function render(){if(!dead&&!document.hidden)renderer.render(scene,camera);}
+    function render(){if(!dead&&!document.hidden&&current?.view!=='plan')renderer.render(scene,camera);}
     function fit(){
       const selected=current?.interior?mapping.units.get(current.selected):null;
       const floor=current?.floor!=='all'&&current?.floor?mapping.floors.get(current.floor):null;
-      const b=selected?new T.Box3().setFromObject(selected):floor?new T.Box3().setFromObject(floor):bounds.clone();
+      const focused=selected&&current.room?roomNodes.get(current.selected+'/'+current.room):null;
+      const b=focused?new T.Box3().setFromObject(focused):selected?new T.Box3().setFromObject(selected):floor?new T.Box3().setFromObject(floor):bounds.clone();
       if(!selected&&!floor&&current?.exploded)b.max.y+=(Math.max(...catalog.floors.map(f=>f.level))-Math.min(...catalog.floors.map(f=>f.level)))*radius*.10;
       const c=b.getCenter(new T.Vector3()),r=b.getSize(new T.Vector3()).length()/2;
       controls.minDistance=r*.7;controls.maxDistance=r*6;
@@ -61,11 +68,12 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       const aspect=Math.max(.35,camera.aspect),vFov=T.MathUtils.degToRad(camera.fov),hFov=2*Math.atan(Math.tan(vFov/2)*aspect);
       const distance=r/Math.sin(Math.min(hFov,vFov)/2)*1.12;
       controls.maxDistance=Math.max(controls.maxDistance,distance*1.4);
-      const direction=new T.Vector3(1,selected?1.35:.74,1).normalize();
+      const direction=new T.Vector3(1,selected?1.7:.74,1).normalize();
+      if(selected)direction.applyQuaternion(selected.getWorldQuaternion(new T.Quaternion()));
       camera.position.copy(c).addScaledVector(direction,distance);controls.update();render();
     }
     let sized=false;
-    const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(!sized){sized=true;fit();}else render();};
+    const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);const aspect=w/h,changed=Math.abs(camera.aspect-aspect)>.15;camera.aspect=aspect;camera.updateProjectionMatrix();if(!sized||(changed&&current?.interior)){sized=true;fit();}else render();};
     observer=new ResizeObserver(resize);observer.observe(host);controls.addEventListener('change',render);
     document.addEventListener('visibilitychange',render);disposers.push(()=>document.removeEventListener('visibilitychange',render));
     const start=e=>{if(e.isPrimary&&e.button===0)down={x:e.clientX,y:e.clientY,id:e.pointerId};else down=null;};
@@ -78,7 +86,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       // Non-selectable opaque structure occludes units. Filtered transparent units
       // are intentionally ignored. Hidden geometry can never be selected.
       const meshes=allMeshes.filter(n=>visible(n)&&(!hitMap.has(n)||matches(unitById.get(hitMap.get(n)),current)));
-      const hit=ray.intersectObjects(meshes,false)[0];if(hit&&hitMap.has(hit.object))onSelect(hitMap.get(hit.object));
+      const hit=ray.intersectObjects(meshes,false)[0];if(hit&&hitMap.has(hit.object)){const id=hitMap.get(hit.object);if(current.interior){const room=roomMap.get(hit.object);if(room)onSelect(id,room);}else onSelect(id,null);}
     };
     const cancel=()=>{down=null;};
     for(const [event,fn] of [['pointerdown',start],['pointerup',end],['pointercancel',cancel]]){canvas.addEventListener(event,fn);disposers.push(()=>canvas.removeEventListener(event,fn));}
@@ -92,7 +100,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
         const selected=u.id===state.selected,match=matches(u,state),tint=selected?accent:new T.Color(statuses[u.status]);
         for(const entry of unitMats.get(u.id)){
           const {m,base,opacity,transparent,depthWrite}=entry;
-          if(base&&m.color)m.color.copy(base).lerp(tint,selected?.68:match&&state.colorMode?.56:0);
+          if(base&&m.color)m.color.copy(base).lerp(tint,state.interior?0:selected?.68:match&&state.colorMode?.56:0);
           m.opacity=match?opacity:opacity*.19;
           const nextTransparent=match?transparent:true;
           if(m.transparent!==nextTransparent){m.transparent=nextTransparent;m.needsUpdate=true;}
@@ -108,7 +116,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       }
       const starts=new Map([...mapping.floors].map(([id,node])=>[id,node.position.y])),targets=new Map();
       for(const f of catalog.floors)targets.set(f.id,floorBases.get(f.id)+(state.exploded&&state.floor==='all'?(f.level-lowest)*radius*.10:0));
-      const modeChanged=!previous||previous.interior!==state.interior||previous.floor!==state.floor||(state.interior&&previous.selected!==state.selected);
+      const modeChanged=!previous||previous.interior!==state.interior||previous.floor!==state.floor||(state.interior&&(previous.selected!==state.selected||previous.room!==state.room));
       if(previous&&previous.exploded!==state.exploded&&!modeChanged)fit();
       const changed=[...targets].some(([id,target])=>Math.abs(starts.get(id)-target)>1e-5);
       if(!changed||reduced.matches||modeChanged){for(const [id,n] of mapping.floors)n.position.y=targets.get(id);renderer.shadowMap.needsUpdate=true;if(modeChanged)fit();else render();return;}
