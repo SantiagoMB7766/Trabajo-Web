@@ -23,3 +23,9 @@ Seleccionar una vivienda en el catálogo o en el edificio abre directamente su d
 `layout.mjs` define las dos distribuciones sintéticas, puertas, superficies nominales y huellas de mobiliario; `floorplan.mjs` dibuja el plano interactivo; `furniture.mjs` construye los muebles en la exportación GLB. Los grupos de estancia exportan extras `role: "room"` y `roomId`; el motor usa estos IDs para centrar la cámara y seleccionar geometría. No se presupone que una vivienda real disponga de estancias o mobiliario de demo. El plano y las superficies de este proyecto son conceptuales, no mediciones útiles ni documentación técnica contractual.
 
 Aún no hay navegación a altura de ojos, texturas fotográficas, vistas reales ni panorámicas. Los recursos de clientes permanecen fuera del repositorio.
+
+## Índice opcional de viviendas y niveles
+
+`src/residence.mjs` admite un documento v2 por edificio con id, building, source, modelUrl local, floors [{id,node}] y units [{id,levels:[{id,node,floorId,rooms:[{id}]}]}]. Cada nivel tiene un identificador de render único. La identidad comercial se mantiene con unit.id. Los identificadores de estancia son locales a cada nivel. Ver el ejemplo ejecutable en tests/residence.test.mjs.
+
+`residenceIndex(project).locate(unitId,floorId,roomId)` devuelve null para una vivienda o planta ajena y room null para una estancia desconocida. El índice solo valida relaciones. Los datos comerciales y los recursos adicionales requieren validación independiente. El visor v1 sigue usando su catálogo actual.
