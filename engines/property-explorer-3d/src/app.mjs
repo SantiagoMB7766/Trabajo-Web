@@ -52,7 +52,7 @@ function plan(u){
   if(!u||!state.interior)return;
   if(!catalog.demo){mini.append(el('p','Plano autorizado no incluido.'));return;}
   const host=large?stage:mini;
-  host.append(makePlan(u,state.room,id=>dispatch({type:'room',id})));
+  host.append(makePlan(u,state.room,id=>{tour.stop();dispatch({type:'room',id})}));
   host.append(el('p','Plano conceptual · Superficies orientativas, sin valor contractual.','plan-note'));
   if(active)host.querySelector('[data-plan-room="'+active+'"]')?.focus({preventScroll:true});
 }
@@ -125,7 +125,7 @@ function moveUnit(offset){
   if(next)openUnit(next.id);
 }
 $('prev-unit').addEventListener('click',()=>moveUnit(-1));$('next-unit').addEventListener('click',()=>moveUnit(1));
-$('room-reset').addEventListener('click',()=>dispatch({type:'room',id:null}));
+$('room-reset').addEventListener('click',()=>{tour.stop();dispatch({type:'room',id:null})});
 function backToBuilding(){if(state.interior)dispatch({type:'interior'});$('visual-title').setAttribute('tabindex','-1');$('visual-title').focus({preventScroll:true});$('workspace').scrollIntoView({block:'start',behavior:'instant'});}
 $('back-building').addEventListener('click',backToBuilding);
 $('view-plan').addEventListener('click',()=>dispatch({type:'view',value:'plan'}));
@@ -134,8 +134,9 @@ $('save').addEventListener('click',()=>dispatch({type:'save',id:state.selected})
 $('explode').addEventListener('click',()=>dispatch({type:'explode'}));$('night').addEventListener('click',()=>dispatch({type:'night'}));$('colors').addEventListener('click',()=>dispatch({type:'colors'}));
 $('interior').addEventListener('click',()=>{if(state.interior)backToBuilding();else{dispatch({type:'interior'});$('workspace').scrollIntoView({block:'start',behavior:'instant'});}});
 $('share').addEventListener('click',async()=>{if(!state.selected)return;const url=writeURL(catalog,state,location.href).href;try{await navigator.clipboard.writeText(url);$('share-status').textContent='Enlace copiado.';}catch{$('share-wrap').hidden=false;$('share-url').value=url;$('share-url').focus();$('share-url').select();$('share-status').textContent='Selecciona y copia el enlace.';}});
-$('camera').addEventListener('click',e=>{const action=e.target.closest('button')?.dataset.camera;if(!viewer)return;if(action==='left')viewer.rotate(-Math.PI/8);if(action==='right')viewer.rotate(Math.PI/8);if(action==='in')viewer.zoom(.82);if(action==='out')viewer.zoom(1.22);if(action==='reset')viewer.reset();});
+$('camera').addEventListener('click',e=>{tour.stop();const action=e.target.closest('button')?.dataset.camera;if(!viewer)return;if(action==='left')viewer.rotate(-Math.PI/8);if(action==='right')viewer.rotate(Math.PI/8);if(action==='in')viewer.zoom(.82);if(action==='out')viewer.zoom(1.22);if(action==='reset')viewer.reset();});
 function fallback(message){
+  tour.stop();
   ++loadToken;controller?.abort();controller=null;viewer?.destroy();viewer=null;loading=false;viewerMessage=message;
   $('activate').disabled=false;$('activate').textContent='Activar 3D';render();
 }
