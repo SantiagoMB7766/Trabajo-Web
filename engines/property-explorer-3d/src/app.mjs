@@ -71,7 +71,7 @@ function renderRooms(u){
     const button=el('button',undefined,'room-choice');
     button.type='button';button.dataset.room=r.id;button.setAttribute('aria-pressed',String(r.id===state.room));
     button.append(el('span',r.label),el('small',r.area.toLocaleString('es-ES')+' m²'));
-    button.addEventListener('click',()=>dispatch({type:'room',id:r.id}));list.append(button);
+    button.addEventListener('click',()=>{tour.stop();dispatch({type:'room',id:r.id})});list.append(button);
   }
   if(active)list.querySelector('[data-room="'+active+'"]')?.focus({preventScroll:true});
 }
@@ -146,7 +146,7 @@ $('activate').addEventListener('click',async()=>{
   render();
   try{
     const {mountViewer}=await import('./viewer.mjs');if(token!==loadToken||local.signal.aborted)throw Error('Cancelado');
-    const mounted=await mountViewer($('viewport'),catalog,(id,room)=>{if(room&&state.interior&&id===state.selected)dispatch({type:'room',id:room});else openUnit(id);},fallback,local.signal);
+    const mounted=await mountViewer($('viewport'),catalog,(id,room)=>{if(room&&state.interior&&id===state.selected){tour.stop();dispatch({type:'room',id:room});}else openUnit(id);},fallback,local.signal);
     if(token!==loadToken||local.signal.aborted){mounted.destroy();return;}
     viewer=mounted;loading=false;button.textContent='Cerrar 3D';button.disabled=false;
     if(state.view==='plan')dispatch({type:'view',value:'axon'});else{render();viewer.update(state);}
@@ -163,7 +163,7 @@ render();
 $('static-catalog').hidden=true;$('filters').hidden=false;$('activate').disabled=false;
 
 $('view-top').onclick=()=>dispatch({type:'view',value:'top'});
-for(const [id,d] of [['previous',-1],['next',1]])$(id).onclick=()=>{
+for(const [id,d] of [['previous',-1],['next',1]])$(id).onclick=()=>{tour.stop();
  const unit=catalog.units.find(u=>u.id===state.selected);
  if(!unit||!state.interior)return;
  const list=layoutFor(unit.rooms).spaces,i=list.findIndex(r=>r.id===state.room);
