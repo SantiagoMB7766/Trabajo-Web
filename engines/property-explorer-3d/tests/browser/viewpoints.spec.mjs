@@ -1,0 +1,31 @@
+import {test,expect} from '@playwright/test';
+test('top view, guided room viewpoints and restored URL',async({page})=>{
+ await page.goto('/?unit=u1');
+ await page.click('#activate');
+ await expect(page.locator('#activate')).toHaveText('Cerrar 3D',{timeout:30000});
+ await page.click('#view-top');
+ await expect(page).toHaveURL(/view=top/);
+ await page.click('#next');
+ await expect(page).toHaveURL(/room=/);
+ const room=new URL(page.url()).searchParams.get('room');
+ await page.reload();
+ await expect(page.locator('#activate')).toHaveText('Cerrar 3D',{timeout:30000});
+ await expect(page.locator('#view-top')).toHaveAttribute('aria-pressed','true');
+ await page.click('#tour');
+ await expect(page.locator('#tour')).toHaveText('Detener visita');
+ await page.click('#view-plan');
+ await expect(page.locator('#tour')).toHaveText('Iniciar visita guiada');
+ await expect(page.locator('#plan-stage')).toBeVisible();
+});
+test('pending GLB load can be cancelled',async({page})=>{
+ let release;
+ const gate=new Promise(resolve=>release=resolve);
+ await page.route('**/*.glb',async route=>{await gate;await route.abort().catch(()=>{});});
+ await page.goto('/?unit=u1');
+ await page.click('#activate');
+ await expect(page.locator('#cancel-load')).toBeVisible();
+ await page.click('#cancel-load');
+ await expect(page.locator('#viewer-status')).toContainText('cancelada');
+ await expect(page.locator('canvas')).toHaveCount(0);
+ release();
+});

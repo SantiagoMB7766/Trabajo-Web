@@ -26,7 +26,7 @@ export function transition(c,s,a){
       const u=c.units.find(u=>u.id===s.selected);
       return a.id===null||roomFor(u,a.id)?{...s,room:a.id}:s;
     }
-    case 'view':return s.interior&&['axon','plan'].includes(a.value)&&a.value!==s.view?{...s,view:a.value}:s;
+    case 'view':return s.interior&&['axon','plan','top'].includes(a.value)&&a.value!==s.view?{...s,view:a.value}:s;
     default:return s;
   }
 }
@@ -36,13 +36,13 @@ export function readURL(c,search,previous=initialState){
   if(p.has('unit'))s=transition(c,s,{type:'select',id:p.get('unit')});
   if(s.selected&&p.get('mode')==='building')s=transition(c,s,{type:'interior'});
   if(s.interior&&p.has('room'))s=transition(c,s,{type:'room',id:p.get('room')});
-  if(s.interior&&p.get('view')==='plan')s=transition(c,s,{type:'view',value:'plan'});
+  if(s.interior&&['plan','top'].includes(p.get('view')))s=transition(c,s,{type:'view',value:p.get('view')});
   return s;
 }
 export function writeURL(c,state,url){
   const result=new URL(url);
   for(const key of Object.keys(filterOptions(c))){if(state[key]==='all')result.searchParams.delete(key);else result.searchParams.set(key,state[key]);}
-  for(const [key,value] of [['unit',state.selected],['mode',state.selected&&!state.interior?'building':null],['room',state.interior?state.room:null],['view',state.interior&&state.view==='plan'?'plan':null]]){
+  for(const [key,value] of [['unit',state.selected],['mode',state.selected&&!state.interior?'building':null],['room',state.interior?state.room:null],['view',state.interior&&state.view!=='axon'?state.view:null]]){
     if(value)result.searchParams.set(key,value);else result.searchParams.delete(key);
   }
   return result;
