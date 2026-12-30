@@ -29,3 +29,7 @@ Aún no hay navegación a altura de ojos, texturas fotográficas, vistas reales 
 `src/residence.mjs` admite un documento v2 por edificio con id, building, source, modelUrl local, floors [{id,node}] y units [{id,levels:[{id,node,floorId,rooms:[{id}]}]}]. Cada nivel tiene un identificador de render único. La identidad comercial se mantiene con unit.id. Los identificadores de estancia son locales a cada nivel. Ver el ejemplo ejecutable en tests/residence.test.mjs.
 
 `residenceIndex(project).locate(unitId,floorId,roomId)` devuelve null para una vivienda o planta ajena y room null para una estancia desconocida. El índice solo valida relaciones. Los datos comerciales y los recursos adicionales requieren validación independiente. El visor v1 sigue usando su catálogo actual.
+
+## Encuadres y carga
+
+Vista cenital en la vivienda, selección anterior/siguiente y visita guiada por encuadres axonométricos. La visita comienza por acción explícita y se detiene al cambiar de vista, vivienda, filtros, historial o al ocultar la página. El GLB admite cancelación durante la carga. Los fallos conservan el catálogo y el plano. El modo cenital se conserva en URL y recarga.

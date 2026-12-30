@@ -6,7 +6,7 @@ import { matches } from './state.mjs';
 import { frameOrthographic } from './camera-fit.mjs';
 
 const statuses={available:0x709a7b,reserved:0xc2a06c,sold:0x8e8d88,unknown:0x8e8d88};
-const accent=new T.Color(0xd0a058);
+const accent=new T.Color(0x66bce8);
 export async function mountViewer(host,catalog,onSelect,onFailure,signal){
   let renderer,controls,root,observer,frame=0,dead=false;
   const scene=new T.Scene(),perspective=new T.PerspectiveCamera(42,1,.1,500),orthographic=new T.OrthographicCamera(-1,1,1,-1,.01,500);
@@ -19,13 +19,13 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
   try{
     if(signal?.aborted||!catalog.modelUrl)throw Error('Modelo no configurado');
     renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'default'});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+    const modest=(navigator.deviceMemory||8)<=4||matchMedia("(max-width:600px)").matches;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,modest?1.2:1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
     const canvas=renderer.domElement;canvas.setAttribute('aria-hidden','true');host.append(canvas);
     const failure=e=>{e.preventDefault();destroy();onFailure('Contexto gráfico perdido. Puedes seguir utilizando el catálogo.');};
     canvas.addEventListener('webglcontextlost',failure);disposers.push(()=>canvas.removeEventListener('webglcontextlost',failure));
     const abort=()=>destroy();signal?.addEventListener('abort',abort,{once:true});disposers.push(()=>signal?.removeEventListener('abort',abort));
-    scene.add(hemisphere,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+    scene.add(hemisphere,sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.setScalar(modest?512:1024);
     const data=await fetchGLB(catalog.modelUrl,signal);
     root=(await new GLTFLoader().parseAsync(data,'' )).scene;
     track(root);if(dead||signal?.aborted){release();throw Error('Carga cancelada');}
@@ -45,14 +45,14 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       if(n.isMesh){allMeshes.push(n);n.castShadow=true;n.receiveShadow=true;let p=n;while(p){if(p.userData.role==='shell'){shellMeshes.add(n);break;}p=p.parent;}}
     });
     for(const [id,node] of mapping.units){
-      const entries=[],clones=new Map();
-      const clone=m=>{if(clones.has(m))return clones.get(m);const copy=m.clone();materials.add(copy);entries.push({m:copy,base:copy.color?.clone(),opacity:copy.opacity,transparent:copy.transparent,depthWrite:copy.depthWrite});clones.set(m,copy);return copy;};
+      const entries=[],groups=new Map();
+      const clone=(m,key)=>{if(!groups.has(key))groups.set(key,new Map());const clones=groups.get(key);if(clones.has(m))return clones.get(m);const copy=m.clone();materials.add(copy);entries.push({key,m:copy,base:copy.color?.clone(),opacity:copy.opacity,transparent:copy.transparent,depthWrite:copy.depthWrite});clones.set(m,copy);return copy;};
       node.traverse(n=>{
         if(n.userData.role==='room'&&typeof n.userData.roomId==='string')roomNodes.set(id+'/'+n.userData.roomId,n);
         if(!n.isMesh)return;
         hitMap.set(n,id);
         for(let p=n;p&&p!==node;p=p.parent)if(p.userData.role==='room'&&typeof p.userData.roomId==='string'){roomMap.set(n,p.userData.roomId);break;}
-        n.material=Array.isArray(n.material)?n.material.map(clone):clone(n.material);
+        n.material=Array.isArray(n.material)?n.material.map(m=>clone(m,roomMap.get(n))):clone(n.material,roomMap.get(n));
       });
       unitMats.set(id,entries);
     }
@@ -69,7 +69,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       camera=selected?orthographic:perspective;
       controls.object=camera;controls.target.copy(c);
       controls.minDistance=r*.7;controls.maxDistance=r*6;controls.minZoom=.65;controls.maxZoom=4.5;
-      const direction=new T.Vector3(1,selected?1.7:.74,1).normalize();
+      const direction=selected&&current.view==="top"?new T.Vector3(0,1,.00001):new T.Vector3(1,selected?1.7:.74,1).normalize();
       if(selected){
         direction.applyQuaternion(selected.getWorldQuaternion(new T.Quaternion()));
         const framed=frameOrthographic(orthographic,b,viewportAspect,direction);
@@ -116,13 +116,13 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
     const lowest=Math.min(...catalog.floors.map(f=>f.level));
     function update(state){
       if(dead)return;const previous=current;current=state;cancelAnimationFrame(frame);
-      scene.background=new T.Color(state.night?0x25333d:0xe4e6df);hemisphere.intensity=state.night?.75:2.2;sun.intensity=state.night?.45:3;
+      scene.background=new T.Color(state.night?0x25333d:0xeef6fb);hemisphere.intensity=state.night?.75:2.2;sun.intensity=state.night?.45:3;
       for(const [n,v] of originalVisibility)n.visible=v;
       for(const u of catalog.units){
         const selected=u.id===state.selected,match=matches(u,state),tint=selected?accent:new T.Color(statuses[u.status]);
         for(const entry of unitMats.get(u.id)){
           const {m,base,opacity,transparent,depthWrite}=entry;
-          if(base&&m.color)m.color.copy(base).lerp(tint,state.interior?0:selected?.68:match&&state.colorMode?.56:0);
+          if(base&&m.color)m.color.copy(base).lerp(tint,state.interior?(selected&&state.room&&entry.key===state.room ? .18 : 0):selected?.68:match&&state.colorMode?.56:0);
           m.opacity=match?opacity:opacity*.19;
           const nextTransparent=match?transparent:true;
           if(m.transparent!==nextTransparent){m.transparent=nextTransparent;m.needsUpdate=true;}
@@ -138,7 +138,7 @@ export async function mountViewer(host,catalog,onSelect,onFailure,signal){
       }
       const starts=new Map([...mapping.floors].map(([id,node])=>[id,node.position.y])),targets=new Map();
       for(const f of catalog.floors)targets.set(f.id,floorBases.get(f.id)+(state.exploded&&state.floor==='all'?(f.level-lowest)*radius*.10:0));
-      const modeChanged=!previous||previous.interior!==state.interior||previous.floor!==state.floor||(state.interior&&(previous.selected!==state.selected||previous.room!==state.room));
+      const modeChanged=!previous||previous.view!==state.view||previous.interior!==state.interior||previous.floor!==state.floor||(state.interior&&(previous.selected!==state.selected||previous.room!==state.room));
       if(previous&&previous.exploded!==state.exploded&&!modeChanged)fit();
       const changed=[...targets].some(([id,target])=>Math.abs(starts.get(id)-target)>1e-5);
       if(!changed||reduced.matches||modeChanged){for(const [id,n] of mapping.floors)n.position.y=targets.get(id);renderer.shadowMap.needsUpdate=true;if(modeChanged)fit();else render();return;}

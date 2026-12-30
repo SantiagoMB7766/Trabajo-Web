@@ -1,3 +1,4 @@
+import {createTour} from './tour.mjs';
 import {catalog,validateCatalog} from './catalog.mjs';
 import {layoutFor,roomFor} from './layout.mjs';
 import {makePlan} from './floorplan.mjs';
@@ -12,6 +13,7 @@ const el=(tag,text,className)=>{const n=document.createElement(tag);if(text!==un
 let state=readURL(catalog,location.search),viewer=null,controller=null,loadToken=0,loading=false,viewerMessage='Vista 3D desactivada.';
 let lastPlanKey='',lastRoomsKey='';
 function dispatch(action){
+  if(action.type!=='room')tour?.stop();
   const next=transition(catalog,state,action);if(next===state)return;
   state=next;
   if(['filter','select','interior','explode','room','view'].includes(action.type)){const url=writeURL(catalog,state,location.href);if(url.href!==location.href)history.pushState(null,'',url);}
@@ -82,6 +84,8 @@ function compare(){
 }
 function render(){
   for(const key of Object.keys(opts))$(key).value=state[key];
+  $('cancel-load').hidden=!loading;
+  $('viewport').classList.toggle('is-loading',loading);
   const shown=catalog.units.filter(u=>matches(u,state));
   for(const u of catalog.units){const b=buttons.get(u.id);b.hidden=!matches(u,state);b.setAttribute('aria-pressed',String(state.selected===u.id));}
   empty.hidden=shown.length>0;$('count').textContent=shown.length+' de '+catalog.units.length;
@@ -95,11 +99,13 @@ function render(){
   $('visual-kicker').textContent=inside?catalog.floors.find(f=>f.id===u.floorId).label+' · Distribución':state.floor==='all'?'Maqueta arquitectónica':catalog.floors.find(f=>f.id===state.floor).label;
   $('visual-title').textContent=inside?'Vivienda '+u.ref:'El edificio';
   $('view-switch').hidden=!inside;
-  $('view-axon').setAttribute('aria-pressed',String(!planActive));$('view-plan').setAttribute('aria-pressed',String(!!planActive));$('view-axon').disabled=loading;
+  $('view-top').hidden=!viewer;
+  $('view-top').setAttribute('aria-pressed',String(!!viewer&&state.view==='top'));
+  $('view-axon').setAttribute('aria-pressed',String(!planActive&&state.view!=='top'));$('view-plan').setAttribute('aria-pressed',String(!!planActive));$('view-axon').disabled=loading; $('tour').disabled=!viewer||!inside;
   $('camera').hidden=!viewer||planActive;
   $('explode').hidden=inside;$('colors').hidden=inside;
   $('legend').hidden=!viewer||inside||!state.colorMode;
-  $('viewer-status').textContent=loading?'Cargando modelo…':planActive?(viewer?'Plano interactivo. Selecciona una estancia.':viewerMessage.includes('no disponible')?viewerMessage+' Puedes explorar el plano.':'Plano interactivo. Activa 3D para ver la vivienda.'):(viewer?(inside?'Gira la maqueta o selecciona una estancia.':'Selecciona una vivienda sobre el edificio.'):viewerMessage);
+  $('viewer-status').textContent=loading?'Cargando modelo…':planActive?(viewer?'Plano interactivo. Selecciona una estancia.':/no disponible|cancelada/.test(viewerMessage)?viewerMessage+' Puedes explorar el plano.':'Plano interactivo. Activa 3D para ver la vivienda.'):(viewer?(inside?'Gira la maqueta o selecciona una estancia.':'Selecciona una vivienda sobre el edificio.'):viewerMessage);
   $('detail-title').textContent=u?'Vivienda '+u.ref:'Selecciona una vivienda';
   $('detail-info').textContent=u?catalog.floors.find(f=>f.id===u.floorId).label+' · '+area(u)+' · '+rooms(u)+' · '+euros(u.price)+' · '+labels[u.status]:'Consulta las características desde el catálogo.';
   $('unit-navigation').hidden=!inside;
@@ -113,6 +119,8 @@ function render(){
   $('explode').setAttribute('aria-pressed',String(state.exploded));$('night').setAttribute('aria-pressed',String(state.night));$('colors').setAttribute('aria-pressed',String(state.colorMode));
 }
 function moveUnit(offset){
+  $('cancel-load').hidden=!loading;
+  $('viewport').classList.toggle('is-loading',loading);
   const shown=catalog.units.filter(u=>matches(u,state)),i=shown.findIndex(u=>u.id===state.selected),next=shown[i+offset];
   if(next)openUnit(next.id);
 }
@@ -145,6 +153,21 @@ $('activate').addEventListener('click',async()=>{
   }catch{if(token===loadToken)fallback('Vista 3D no disponible. El catálogo sigue operativo.');}finally{clearTimeout(timeout);}
 });
 window.addEventListener('pagehide',()=>{fallback('Vista 3D desactivada.');});
-window.addEventListener('popstate',()=>{state=readURL(catalog,location.search,state);render();viewer?.update(state);});
+window.addEventListener('popstate',()=>{tour.stop();state=readURL(catalog,location.search,state);render();viewer?.update(state);});
+const tour=createTour({rooms:()=>{const u=catalog.units.find(u=>u.id===state.selected);return u&&state.interior?layoutFor(u.rooms).spaces:[]},select:id=>dispatch({type:'room',id}),onChange:running=>{$('tour').setAttribute('aria-pressed',String(running));$('tour').textContent=running?'Detener visita':'Iniciar visita guiada';}});
+$('tour').onclick=()=>tour.running?tour.stop():tour.start();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)tour.stop()});
+window.addEventListener('pagehide',()=>tour.stop());
+$('cancel-load').onclick=()=>fallback('Carga cancelada. El plano sigue disponible.');
 render();
 $('static-catalog').hidden=true;$('filters').hidden=false;$('activate').disabled=false;
+
+$('view-top').onclick=()=>dispatch({type:'view',value:'top'});
+for(const [id,d] of [['previous',-1],['next',1]])$(id).onclick=()=>{
+ const unit=catalog.units.find(u=>u.id===state.selected);
+ if(!unit||!state.interior)return;
+ const list=layoutFor(unit.rooms).spaces,i=list.findIndex(r=>r.id===state.room);
+ const pos=i<0?(d===1?0:list.length-1):(i+d+list.length)%list.length;
+ dispatch({type:'room',id:list[pos].id});
+};
+if(state.interior&&state.view==='top')$('activate').click();
