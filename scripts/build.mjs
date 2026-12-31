@@ -32,3 +32,7 @@ const housing={version:1,id:'patio-example',title:'Patio Norte',source:'syntheti
  units:catalog.units.map(u=>({id:u.id,label:'Vivienda '+u.ref,kind:'unit',areaText:u.area+' m² conceptuales',
  levels:[{id:u.id,node:u.node,floorId:u.floorId,rooms:layoutFor(u.rooms).spaces.map(r=>({id:r.id,label:r.label,areaText:r.area+' m² conceptuales',polygon:[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]]}))}]}))};
 await writeFile(resolve(housingFolder,'project.json'),JSON.stringify(housing,null,2));
+
+const duplex=housing.units.find(u=>u.id==='u1'),upper=housing.units.find(u=>u.id==='u5');
+duplex.label='Dúplex de ejemplo';duplex.levels.push(...upper.levels);housing.units=housing.units.filter(u=>u.id!=='u5');
+await writeFile(resolve(housingFolder,'project.json'),JSON.stringify(housing,null,2));

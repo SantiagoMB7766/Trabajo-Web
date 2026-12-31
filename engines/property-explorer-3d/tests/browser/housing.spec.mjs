@@ -4,6 +4,7 @@ test('project home plan, room, 3D and history share one selection',async({page})
  await page.goto('/housing.html?project=patio-example&unit=u1');
  await expect(page.locator('#housing-workspace')).toBeVisible();await expect(page.locator('#housing-plan svg')).toBeVisible();
  const room=await page.locator('#housing-room option').nth(1).getAttribute('value');
+ await page.selectOption('#housing-level','f1');await expect(page).toHaveURL(/unit=u1/);await expect(page).toHaveURL(/level=f1/);
  await page.selectOption('#housing-room',room);await expect(page).toHaveURL(new RegExp('room='+room));
  await page.screenshot({path:'test-results/preview/housing-plan.png',fullPage:true});
  await page.click('#housing-3d');await expect(page.locator('#housing-canvas canvas')).toBeVisible({timeout:30000});
