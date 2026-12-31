@@ -33,3 +33,20 @@ Aún no hay navegación a altura de ojos, texturas fotográficas, vistas reales 
 ## Encuadres y carga
 
 Vista cenital en la vivienda, selección anterior/siguiente y visita guiada por encuadres axonométricos. La visita comienza por acción explícita y se detiene al cambiar de vista, vivienda, filtros, historial o al ocultar la página. El GLB admite cancelación durante la carga. Los fallos conservan el catálogo y el plano. El modo cenital se conserva en URL y recarga.
+
+## Flujo por proyecto y vivienda
+
+`housing.html?project=patio-example&unit=u1` abre el plano de una vivienda. Permite cambiar vivienda, nivel y estancia, y abrir 3D bajo demanda. Los modelos y planos comparten IDs y selección. El catálogo sintético se genera en build y no usa datos comerciales.
+
+`housing.mjs` valida un manifiesto de proyecto version 1 con floors y units[].levels. La unidad comercial conserva id al cambiar de planta. Un proyecto documental puede incluir enlaces a documentos sin modelo ni contornos inventados. Las rutas de recursos son locales al paquete. Los documentos externos se abren mediante enlaces HTTPS.
+
+### Preparar un plano offline
+
+Python 3 es herramienta de autoría opcional. SVG anotado usa solo la biblioteca estándar. Para imagen necesita Pillow, y para PDF también PyMuPDF. No se ejecutan en el hosting.
+
+    python3 tools/prepare_plan.py fixtures/plan.svg --out plan-draft
+    python3 tools/build_housing.py fixtures/reviewed.json --out new-project
+
+Ejecutar desde engines/property-explorer-3d. En Windows usar py. El primer paso devuelve un draft con escala y altura pendientes. El segundo ejemplo usa el plano sintético ya calibrado. Un draft real debe revisarse antes de compilar. El importador SVG reconoce rect/polygon anotados, sin transformaciones. En PDF o imagen propone cajas de recintos cerrados para revisión. No recupera automáticamente escala, puertas, ventanas, techos, circulación ni precisión arquitectónica.
+
+El generador produce project.json, planos SVG y model.glb desde una misma distribución revisada. Las paredes y el mobiliario son ilustrativos. No hay recorrido en primera persona. Originales y borradores quedan fuera del webroot, y el modelo necesita inspección antes de su uso comercial. No hay panel ni subida pública de planos.
