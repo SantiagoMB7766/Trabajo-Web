@@ -9,7 +9,14 @@ function change(update){state={...state,...update};if(!state.level.rooms.some(r=
 function updateViewer(){viewer?.update({...initialState,selected:state.level.id,interior:true,room:state.room?.id??null,view:state.view==='plan'?'plan':'axon'});}
 function plan(){
  const host=$('housing-plan');host.replaceChildren();const rooms=state.level.rooms.filter(r=>r.polygon);
- if(!rooms.length){const message=item('p','Consulta el plano original para ver la distribución.');host.append(message);return;}
+ host.classList.toggle('document-plan',!rooms.length);host.parentElement.classList.toggle('is-document',!rooms.length);
+ if(!rooms.length){
+  host.append(item('h2','Plano y distribución'));
+  if(state.level.rooms.length){const list=item('ul');for(const r of state.level.rooms){const row=item('li'),label=item('span',r.label),area=item('span',r.areaText??'');row.append(label,area);list.append(row);}host.append(list);}
+  else host.append(item('p','Consulta la documentación de esta tipología.'));
+  if(state.level.document){const link=item('a',state.level.document.label||'Abrir plano original');link.href=new URL(state.level.document.url,base).href;link.className='document-link';host.append(link);}
+  return;
+ }
  const points=rooms.flatMap(r=>r.polygon),xs=points.map(v=>v[0]),zs=points.map(v=>v[1]),minX=Math.min(...xs),minZ=Math.min(...zs),w=Math.max(...xs)-minX,d=Math.max(...zs)-minZ;
  const svg=shape('svg',{viewBox:[minX-.5,minZ-.5,w+1,d+1].join(' '),role:'group','aria-label':'Plano de '+state.unit.label});
  for(const r of rooms){
@@ -29,14 +36,14 @@ function render(){
  $('housing-level').value=state.level.floorId;$('housing-level-wrap').hidden=state.unit.levels.length===1;
  $('housing-room').replaceChildren();const all=item('option','Toda la vivienda');all.value='';$('housing-room').append(all);
  for(const r of state.level.rooms){const o=item('option',r.label);o.value=r.id;$('housing-room').append(o);}
- $('housing-room').value=state.room?.id??'';$('housing-room').parentElement.hidden=state.level.rooms.length===0;
+ $('housing-room').value=state.room?.id??'';$('housing-room').parentElement.hidden=state.level.rooms.length===0||!project.model&&!state.level.rooms.some(r=>r.polygon);
  $('housing-info').textContent=state.room?[state.room.label,state.room.areaText].filter(Boolean).join(' · '):(state.unit.areaText??'Selecciona una estancia para verla con más detalle.');
  $('housing-note').textContent=project.source==='synthetic'?'Vivienda de ejemplo. Distribución y mobiliario ilustrativos.':(project.note??'');
- $('housing-3d').hidden=!project.model;$('housing-3d').disabled=loading;
+ $('housing-plan-button').hidden=!project.model&&!state.level.rooms.some(r=>r.polygon);$('housing-3d').hidden=!project.model;$('housing-3d').disabled=loading;
  $('housing-plan-button').setAttribute('aria-pressed',String(state.view==='plan'));$('housing-3d').setAttribute('aria-pressed',String(state.view==='3d'));
  $('housing-plan').hidden=state.view==='3d'&&!!viewer;$('housing-canvas').hidden=state.view!=='3d'||!viewer;
  $('housing-options').hidden=state.view!=='3d'||!viewer;$('housing-cancel').hidden=!loading;
- const doc=state.level.document;$('housing-document').hidden=!doc;
+ const doc=state.level.document;$('housing-document').hidden=!doc||!state.level.rooms.some(r=>r.polygon);
  if(doc){$('housing-document').href=new URL(doc.url,base).href;$('housing-document').textContent=doc.label||'Abrir plano original';}
  $('housing-contact').hidden=!project.contactPath;
  if(project.returnPath)$('housing-back').href=project.returnPath;
