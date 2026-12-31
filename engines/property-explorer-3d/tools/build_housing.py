@@ -34,7 +34,7 @@ def validate(d):
  floors=d.get('floors');units=d.get('units');require(isinstance(floors,list) and 0<len(floors)<=50 and isinstance(units,list) and 0<len(units)<=100,'Invalid collections')
  ids=set();part_ids=set()
  for f in floors:
-  require(isinstance(f.get('id'),str) and ID.fullmatch(f['id']) and f['id'] not in ids,'Invalid floor ID');ids.add(f['id'])
+  require(isinstance(f.get('id'),str) and ID.fullmatch(f['id']) and len(f['id'])<=58 and f['id'] not in ids,'Invalid floor ID');ids.add(f['id'])
   require(number(f.get('height')) and 1.8<=f['height']<=8 and number(f.get('elevation')) and abs(f['elevation'])<500,'Confirm level heights')
  uid=set()
  for u in units:
@@ -42,7 +42,7 @@ def validate(d):
   require(isinstance(u.get('levels'),list) and u['levels'],'Missing levels')
   for l in u['levels']:
    require(l.get('floorId') in ids and l['floorId'] not in level_ids,'Missing or repeated floor');level_ids.add(l['floorId'])
-   part=u['id']+'-'+l['floorId'];require(len(part)<=64 and part not in part_ids,'Invalid render part ID');part_ids.add(part)
+   part=u['id']+'-'+l['floorId'];require(len(part)<=59 and part not in part_ids,'Invalid render part ID');part_ids.add(part)
    rooms=l.get('rooms');require(isinstance(rooms,list) and 0<len(rooms)<=100,'Trace rooms first');rid=set()
    for r in rooms:
     require(isinstance(r.get('id'),str) and ID.fullmatch(r['id']) and r['id'] not in rid,'Invalid room ID');rid.add(r['id'])
