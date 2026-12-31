@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "id": "plan-example",
+  "title": "Vivienda de ejemplo",
+  "source": "synthetic",
+  "reviewed": true,
+  "metresPerUnit": 0.01,
+  "wallThickness": 0.14,
+  "sourceFile": "plan.svg",
+  "sourceSHA256": "014c1513bdcb98ac41b0879166b4b399e2f62293586fd09715f32470e4b84094",
+  "issues": [
+    "Confirm scale from a known dimension.",
+    "Set wall height and review room boundaries, doors and windows.",
+    "Only direct annotated rect/polygon rooms imported. Other SVG geometry was not interpreted."
+  ],
+  "imageSize": [
+    800.0,
+    600.0
+  ],
+  "floors": [
+    {
+      "id": "ground",
+      "label": "Planta baja",
+      "elevation": 0,
+      "height": 2.7
+    }
+  ],
+  "units": [
+    {
+      "id": "home",
+      "label": "Vivienda",
+      "levels": [
+        {
+          "floorId": "ground",
+          "rooms": [
+            {
+              "id": "living",
+              "label": "Salón",
+              "kind": "living",
+              "polygon": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  500.0,
+                  0.0
+                ],
+                [
+                  500.0,
+                  350.0
+                ],
+                [
+                  0.0,
+                  350.0
+                ]
+              ]
+            },
+            {
+              "id": "bed",
+              "label": "Dormitorio",
+              "kind": "bed",
+              "polygon": [
+                [
+                  500.0,
+                  0.0
+                ],
+                [
+                  800.0,
+                  0.0
+                ],
+                [
+                  800.0,
+                  350.0
+                ],
+                [
+                  500.0,
+                  350.0
+                ]
+              ]
+            },
+            {
+              "id": "bath",
+              "label": "Baño",
+              "kind": "bath",
+              "polygon": [
+                [
+                  0.0,
+                  350.0
+                ],
+                [
+                  250.0,
+                  350.0
+                ],
+                [
+                  250.0,
+                  600.0
+                ],
+                [
+                  0.0,
+                  600.0
+                ]
+              ]
+            },
+            {
+              "id": "hall",
+              "label": "Distribuidor",
+              "kind": "room",
+              "polygon": [
+                [
+                  250.0,
+                  350.0
+                ],
+                [
+                  800.0,
+                  350.0
+                ],
+                [
+                  800.0,
+                  600.0
+                ],
+                [
+                  250.0,
+                  600.0
+                ]
+              ]
+            }
+          ],
+          "openings": [
+            {
+              "kind": "door",
+              "a": [
+                500.0,
+                180.0
+              ],
+              "b": [
+                500.0,
+                270.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
+            },
+            {
+              "kind": "door",
+              "a": [
+                250.0,
+                420.0
+              ],
+              "b": [
+                250.0,
+                510.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
+            },
+            {
+              "kind": "door",
+              "a": [
+                330.0,
+                350.0
+              ],
+              "b": [
+                420.0,
+                350.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
