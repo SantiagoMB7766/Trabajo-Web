@@ -7,7 +7,7 @@
   "metresPerUnit": 0.01,
   "wallThickness": 0.14,
   "sourceFile": "plan.svg",
-  "sourceSHA256": "81cb3129216d8f9bff446dc6c73fb9ad6faeb77b26ad7f65dbf9d21f45f6d03f",
+  "sourceSHA256": "014c1513bdcb98ac41b0879166b4b399e2f62293586fd09715f32470e4b84094",
   "issues": [
     "Confirm scale from a known dimension.",
     "Set wall height and review room boundaries, doors and windows.",
@@ -124,6 +124,47 @@
                   600.0
                 ]
               ]
+            }
+          ],
+          "openings": [
+            {
+              "kind": "door",
+              "a": [
+                500.0,
+                180.0
+              ],
+              "b": [
+                500.0,
+                270.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
+            },
+            {
+              "kind": "door",
+              "a": [
+                250.0,
+                420.0
+              ],
+              "b": [
+                250.0,
+                510.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
+            },
+            {
+              "kind": "door",
+              "a": [
+                330.0,
+                350.0
+              ],
+              "b": [
+                420.0,
+                350.0
+              ],
+              "bottom": 0.0,
+              "top": 2.1
             }
           ]
         }

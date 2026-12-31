@@ -25,6 +25,10 @@ export function validateHousing(p){
    if(!floors.has(level.floorId)||(typeof level.id!=='string'||!ID.test(level.id))||renderIds.has(level.id)||(typeof level.node!=='string'||!ID.test(level.node))||nodes.has(level.node))throw Error('Nivel inválido');
    renderIds.add(level.id);nodes.add(level.node);if(!Array.isArray(level.rooms))throw Error('Estancias inválidas');if(level.rooms.length)unique(level.rooms);
    if(level.document&&!documentURL(level.document.url))throw Error('Documento inválido');
+   if(level.openings!==undefined){
+    if(!Array.isArray(level.openings)||level.openings.length>300)throw Error('Huecos inválidos');
+    for(const o of level.openings)if(!['door','window'].includes(o.kind)||![o.a,o.b].every(v=>Array.isArray(v)&&v.length===2&&v.every(finite))||!finite(o.bottom)||!finite(o.top)||o.bottom<0||o.top<=o.bottom||o.top>8)throw Error('Hueco inválido');
+   }
    for(const room of level.rooms){
     if(!text(room.label)||room.areaText!==undefined&&!text(room.areaText,100))throw Error('Estancia inválida');
     if(room.polygon){

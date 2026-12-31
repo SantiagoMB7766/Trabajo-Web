@@ -26,6 +26,7 @@ function plan(){
   g.append(shape('text',{x,y:z,'text-anchor':'middle','font-size':Math.max(w,d)*.025,fill:'#153c55','pointer-events':'none'},r.label));
   const select=()=>change({room:r});g.addEventListener('click',select);g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});svg.append(g);
  }
+ for(const o of state.level.openings??[])svg.append(shape('line',{x1:o.a[0],y1:o.a[1],x2:o.b[0],y2:o.b[1],stroke:'#fff','stroke-width':.18,'pointer-events':'none'}));
  host.append(svg);
 }
 function render(){

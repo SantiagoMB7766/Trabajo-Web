@@ -5,12 +5,15 @@ import argparse,json,re,xml.etree.ElementTree as ET,hashlib
 def prepare(source,out,page=0):
  source=Path(source);out=Path(out);out.mkdir(parents=True,exist_ok=False)
  if source.stat().st_size>30*1024*1024:raise ValueError('Plan exceeds 30 MiB')
- suffix=source.suffix.lower();rooms=[];issues=['Confirm scale from a known dimension.','Set wall height and review room boundaries, doors and windows.'];width=height=0
+ suffix=source.suffix.lower();rooms=[];openings=[];issues=['Confirm scale from a known dimension.','Set wall height and review room boundaries, doors and windows.'];width=height=0
  if suffix=='.svg':
   raw=source.read_text(encoding='utf-8')
   if len(raw)>2*1024*1024 or re.search(r'<!DOCTYPE|<!ENTITY',raw,re.I):raise ValueError('Unsupported SVG')
   root=ET.fromstring(raw);view=[float(v) for v in re.split('[ ,]+',root.get('viewBox','0 0 1000 1000').strip())];width,height=view[2:]
   for n in list(root):
+   if n.get('data-opening'):
+    if n.get('transform'):raise ValueError('Flatten transformed openings')
+    openings.append({'kind':n.get('data-opening'),'a':[float(n.get('x1','0')),float(n.get('y1','0'))],'b':[float(n.get('x2','0')),float(n.get('y2','0'))],'bottom':float(n.get('data-bottom','0')),'top':float(n.get('data-top','0'))})
    if 'data-room' not in n.attrib:continue
    if n.get('transform'):raise ValueError('Flatten transformed SVG rooms before importing')
    tag=n.tag.split('}')[-1]
@@ -53,7 +56,7 @@ def prepare(source,out,page=0):
   image.save(out/'candidates.png');issues.append('Raster extraction returns bounding boxes, not reliable architectural outlines. Review every candidate.')
  if not rooms:issues.append('No rooms recognised. Trace their outlines in the draft before building.')
  draft={'version':1,'id':'new-project','title':'Nuevo proyecto','source':'reconstruction','reviewed':False,'metresPerUnit':None,'wallThickness':.14,'sourceFile':source.name,'sourceSHA256':hashlib.sha256(source.read_bytes()).hexdigest(),'issues':issues,'imageSize':[width,height],
- 'floors':[{'id':'ground','label':'Planta baja','elevation':0,'height':None}], 'units':[{'id':'home','label':'Vivienda','levels':[{'floorId':'ground','rooms':rooms}]}]}
+ 'floors':[{'id':'ground','label':'Planta baja','elevation':0,'height':None}], 'units':[{'id':'home','label':'Vivienda','levels':[{'floorId':'ground','rooms':rooms,'openings':openings}]}]}
  (out/'draft.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf-8');return draft
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('plan');p.add_argument('--out',required=True);p.add_argument('--page',type=int,default=0);a=p.parse_args()

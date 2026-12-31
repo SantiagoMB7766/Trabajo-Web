@@ -44,6 +44,10 @@ def validate(d):
    require(l.get('floorId') in ids and l['floorId'] not in level_ids,'Missing or repeated floor');level_ids.add(l['floorId'])
    part=u['id']+'-'+l['floorId'];require(len(part)<=59 and part not in part_ids,'Invalid render part ID');part_ids.add(part)
    rooms=l.get('rooms');require(isinstance(rooms,list) and 0<len(rooms)<=100,'Trace rooms first');rid=set()
+   for opening in l.get('openings',[]):
+    require(opening.get('kind') in ['door','window'],'Unknown opening')
+    for key in ['a','b']:require(isinstance(opening.get(key),list) and len(opening[key])==2 and all(number(v) for v in opening[key]),'Invalid opening coordinates')
+    require(number(opening.get('bottom')) and number(opening.get('top')) and 0<=opening['bottom']<opening['top']<=next(f['height'] for f in floors if f['id']==l['floorId']),'Opening height outside level')
    for r in rooms:
     require(isinstance(r.get('id'),str) and ID.fullmatch(r['id']) and r['id'] not in rid,'Invalid room ID');rid.add(r['id'])
     require(isinstance(r.get('label'),str) and 0<len(r['label'])<=200,'Invalid room label')
@@ -117,18 +121,36 @@ def build(d,out):
     if rectangular and r.get('kind')=='living' and w>=3 and h>=3:
      g.box(room,x+1.35,.35,z+.6,2.3,.55,.88,4);g.box(room,x+1.35,.7,z+.19,2.3,.65,.15,4);g.box(room,x+1.35,.31,z+1.6,1.1,.4,.6,1)
     if rectangular and r.get('kind')=='bath' and w>=1.8 and h>=1.8:g.box(room,x+.62,.09,z+.62,1.1,.09,1.1,3)
+   opened=set()
    for a,b in sorted(edges):
     dx,dz=b[0]-a[0],b[1]-a[1];length=math.hypot(dx,dz);angle=-math.atan2(dz,dx)
-    g.box(inside,(a[0]+b[0])/2,.49,(a[1]+b[1])/2,length,.86,thickness,0,angle)
-    g.box(shell,(a[0]+b[0])/2,f['height']/2,(a[1]+b[1])/2,length,f['height'],thickness,0,angle)
+    intervals=[]
+    for oi,opening in enumerate(l.get('openings',[])):
+     p=[v*scale for v in opening['a']];q=[v*scale for v in opening['b']]
+     if abs(dx*(p[1]-a[1])-dz*(p[0]-a[0]))>1e-5 or abs(dx*(q[1]-a[1])-dz*(q[0]-a[0]))>1e-5:continue
+     t1=((p[0]-a[0])*dx+(p[1]-a[1])*dz)/length;t2=((q[0]-a[0])*dx+(q[1]-a[1])*dz)/length;lo,hi=sorted([t1,t2])
+     if lo<-.00001 or hi>length+.00001:continue
+     require(hi-lo>=.25,'Opening too narrow');intervals.append((max(0,lo),min(length,hi),opening['bottom'],opening['top']));opened.add(oi)
+    intervals.sort();require(all(left[1]<=right[0]+1e-6 for left,right in zip(intervals,intervals[1:])),'Overlapping openings')
+    breaks=sorted({0,length,*[v for op in intervals for v in op[:2]]})
+    for start,end in zip(breaks,breaks[1:]):
+     hole=next((op for op in intervals if op[0]<=start+1e-6 and op[1]>=end-1e-6),None)
+     for parent,low,high in [(inside,.06,.92),(shell,0,f['height'])]:
+      pieces=[(low,high)] if hole is None else [(low,min(high,hole[2])),(max(low,hole[3]),high)]
+      for bottom,top in pieces:
+       if top<=bottom:continue
+       distance=(start+end)/2;g.box(parent,a[0]+dx*distance/length,(bottom+top)/2,a[1]+dz*distance/length,end-start,top-bottom,thickness,0,angle)
+   require(len(opened)==len(l.get('openings',[])),'An opening is not on a reviewed wall edge')
+   level['openings']=[{**op,'a':[v*scale for v in op['a']],'b':[v*scale for v in op['b']]} for op in l.get('openings',[])]
  for u in manifest['units']:
   for l in u['levels']:
    points=[v for r in l['rooms'] for v in r['polygon']];xs,zs=zip(*points);vx,vz=min(xs)-.3,min(zs)-.3;w,h=max(xs)-vx+.3,max(zs)-vz+.3
    body=''.join('<polygon points="'+ ' '.join(str(x)+','+str(z) for x,z in room['polygon'])+'" fill="#eef6fb" stroke="#153c55" stroke-width=".06"/>' for room in l['rooms'])
+   body+=''.join('<line x1="'+str(op['a'][0])+'" y1="'+str(op['a'][1])+'" x2="'+str(op['b'][0])+'" y2="'+str(op['b'][1])+'" stroke="white" stroke-width=".18"/>' for op in l.get('openings',[]))
    svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+str(vx)+' '+str(vz)+' '+str(w)+' '+str(h)+'"><title>'+html.escape(u['label'])+'</title>'+body+'</svg>'
    name='plan-'+l['id']+'.svg';(out/name).write_text(svg,encoding='utf-8');l['document']={'url':name,'label':'Abrir plano de distribución'}
  g.write(out/'model.glb');(out/'project.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
- (out/'provenance.json').write_text(json.dumps({'sourceFile':d.get('sourceFile'),'sourceSHA256':d.get('sourceSHA256'),'reviewed':True,'metresPerUnit':scale,'limitations':['Room outlines and height supplied by the reviewer.','Walls are schematic. Doors/windows/ceilings are not inferred.','Furniture is illustrative. No first-person circulation.']},ensure_ascii=False,indent=2),encoding='utf-8')
+ (out/'provenance.json').write_text(json.dumps({'sourceFile':d.get('sourceFile'),'sourceSHA256':d.get('sourceSHA256'),'reviewed':True,'metresPerUnit':scale,'limitations':['Room outlines and height supplied by the reviewer.','Walls are schematic. Explicit openings are cut; missing doors/windows/ceilings are not inferred.','Furniture is illustrative. No first-person circulation.']},ensure_ascii=False,indent=2),encoding='utf-8')
  return manifest
 if __name__=='__main__':
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('reviewed_json');p.add_argument('--out',required=True);a=p.parse_args();d=json.loads(Path(a.reviewed_json).read_text(encoding='utf-8'));build(d,a.out);print('project.json + model.glb generated. Review geometry before publication.')
